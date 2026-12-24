@@ -1,0 +1,6 @@
+# Only reachable from this laptop, and no usage data sent out (NFR3).
+[server]
+address = "localhost"
+
+[browser]
+gatherUsageStats = false

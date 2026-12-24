@@ -1,0 +1,28 @@
+# Data stays local (NFR3). .gitkeep only keeps the empty folders in Git.
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# Scores and the review log
+outputs/*
+!outputs/scores/
+outputs/scores/*
+!outputs/scores/.gitkeep
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Secrets and editor files
+.env
+.streamlit/secrets.toml
+.vscode/
+.DS_Store
+
+# Local notes
+AI_USE.md

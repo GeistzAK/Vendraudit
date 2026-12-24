@@ -1,0 +1,14 @@
+# Python 3.11. Pinned so everyone gets the same results (NFR1).
+pandas==3.1.2
+numpy==2.4.6
+pyarrow==26.0.1
+scikit-learn==1.9.1
+shap==0.51.0
+streamlit==1.69.0
+matplotlib==3.11.2
+PyYAML==6.0.5
+pytest==9.2.0
+
+# Gradient boosting: not decided yet. Uncomment one and set boosting.library in config.yaml.
+# xgboost==3.2.0
+# lightgbm==4.7.0

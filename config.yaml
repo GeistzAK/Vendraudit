@@ -1,0 +1,35 @@
+# Every threshold, seed and path lives here, not in code (NFR1, NFR7).
+# null = not decided yet. Agree it with the owner before setting it.
+run:
+  seed: 42
+  dataset: kaggle_invoice
+
+paths:
+  raw: data/raw
+  processed: data/processed
+  scores: outputs/scores
+  review_log: outputs/review_log.csv
+  results: results
+
+rules:
+  approval_limit: null                   # open: depends on the data
+  duplicate_days_window: null            # open
+  near_duplicate_amount_tolerance: null  # open
+
+isolation_forest:
+  n_estimators: 200
+
+boosting:
+  library: null                          # open: xgboost or lightgbm
+
+scoring:
+  combine: null                          # open: rank_average proposed
+  vendor_aggregate: null                 # open: max or mean
+
+evaluation:
+  budgets: [0.01, 0.02, 0.05]
+  split: null                            # open: provided, or [0.6, 0.2, 0.2]
+
+leakage:
+  tree_max_depth: 3
+  agreement_threshold: null              # open: agree before running E2
