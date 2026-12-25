@@ -5,7 +5,8 @@ import pandas as pd
 import pytest
 
 from vendraudit.data.adapters.kaggle_invoice import LABEL_RULE_COLUMNS
-from vendraudit.features.record_features import FEATURE_SETS, KAGGLE_COLUMNS, build_features, feature_phrases
+from vendraudit.features.record_features import (FEATURE_SETS, KAGGLE_COLUMNS, build_features, describe,
+                                                 feature_phrases)
 
 SETTINGS = {"count_windows_days": [7, 30], "department_window_days": 90,
             "round_amount_multiple": 100, "min_earlier_invoices": 2}
@@ -95,7 +96,7 @@ def test_matches_a_slow_plain_calculation():
         recent = inv[(gap > 0) & (gap <= 90)]
         spend = recent[recent["department"] == row.department]
         expected = {
-            "amount_ratio_history": row.amount / own["amount"].mean() if len(own) else np.nan,
+            "amount_ratio_history": row.amount / own["amount"].mean() if len(own) > 1 else np.nan,
             "amount_zscore_history": (row.amount - own["amount"].mean()) / own["amount"].std() if len(own) > 1 else np.nan,
             "days_since_previous": gap[own.index].min() if len(own) else np.nan,
             "invoices_previous_7d": (gap[own.index] <= 7).sum(),
@@ -155,9 +156,34 @@ def test_unknown_payment_terms_stop_the_build(tables):
         build_features(tables, boosting())
 
 
-def test_every_feature_has_a_plain_phrase(tables):
+def test_ratio_and_zscore_need_enough_earlier_invoices():
+    rows = [(f"I{i}", "S1", "D1", f"2023-01-0{i}", 100 * i) for i in range(1, 8)]
+    settings = SETTINGS | {"min_earlier_invoices": 5}
+    built = build_features(make_tables(rows), {"feature_set": "all", "features": settings})
+    columns = ["amount_ratio_history", "amount_zscore_history"]
+    assert built.loc[["I1", "I2", "I3", "I4", "I5"], columns].isna().all().all()
+    assert built.loc["I6", "amount_ratio_history"] == pytest.approx(600 / 300)     # exactly 5 earlier
+    assert built.loc[["I6", "I7"], columns].notna().all().all()
+
+
+def test_every_feature_has_plain_words(tables):
     phrases = feature_phrases(SETTINGS)
-    assert set(phrases) == set(build_features(tables, boosting()).columns)
-    for name, phrase in phrases.items():
-        text = phrase.format(value=1.0)
-        assert text and "{" not in text and "_" not in text, name     # no code names
+    built = build_features(tables, boosting())
+    assert set(phrases) == set(built.columns)
+    for name, (_, otherwise) in phrases.items():
+        texts = [describe(name, value, phrases) for value in [1.0, *built[name]] if otherwise or not np.isnan(value)]
+        texts += [otherwise] if otherwise else []
+        assert all(text and not set("{}_") & set(text) and "nan" not in text for text in texts), name
+
+
+@pytest.mark.parametrize("name, value, expected", [
+    ("amount_ratio_history", 4.2, "Amount is 4.2 times this supplier's usual invoice"),
+    ("amount_ratio_history", 0.234, "Amount is 0.23 times this supplier's usual invoice"),
+    ("amount_zscore_history", -1.5, "Amount is 1.5 times the usual variation below this supplier's average so far"),
+    ("amount_log", np.log1p(1234.5), "Invoice amount is 1,234.50"),
+    ("days_since_previous", np.nan, "This is the supplier's first invoice in the data"),
+    ("blacklisted_flag", 1.0, "Supplier is marked as blacklisted in the source data"),
+    ("blacklisted_flag", 0.0, "Supplier is not marked as blacklisted in the source data"),
+])
+def test_plain_words(name, value, expected):
+    assert describe(name, value, feature_phrases(SETTINGS)) == expected

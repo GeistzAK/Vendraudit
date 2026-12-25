@@ -26,7 +26,18 @@ boosting:
     count_windows_days: [7, 30]          # supplier's invoices in the previous N days
     department_window_days: 90           # supplier-department links in the previous N days
     round_amount_multiple: 100           # also covers multiples of 1,000
-    min_earlier_invoices: 2              # needed before an amount z-score is given
+    min_earlier_invoices: 5              # below this, the amount z-score and ratio stay empty; agreed 2026-12-25
+  trials: 50                             # random search, scored by validation PR-AUC
+  search:                                # lowest and highest value tried
+    max_depth: [2, 6]
+    learning_rate: [0.01, 0.3]           # log-uniform
+    min_child_weight: [1, 10]
+    subsample: [0.6, 1.0]
+    colsample_bytree: [0.6, 1.0]
+  max_trees: 1000
+  early_stopping_rounds: 50              # on validation log loss
+  threads: 2                             # fixed, because the thread count can change the last digits
+  reasons_per_invoice: 3
 
 scoring:
   combine: null                          # open: rank_average proposed

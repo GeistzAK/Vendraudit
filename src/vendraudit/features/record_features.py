@@ -1,7 +1,7 @@
 """One row of features per invoice, for the record-level detectors.
 
 Read:   build_features(load_tables(folder), config["boosting"])
-Names:  feature_phrases(config["boosting"]["features"]) gives each feature in plain words.
+Names:  describe(name, value, feature_phrases(config["boosting"]["features"])) puts one value in plain words.
 
 Supplier and department history uses invoices dated before the invoice's own date. Invoices from
 the same day are left out, because the data doesn't say which came first. Labels are never read.
@@ -34,41 +34,72 @@ def load_tables(folder):
 
 
 def feature_phrases(settings):
-    """Every feature name -> what it means in plain words. {value} is the invoice's own value.
+    """Every feature name -> (what it says in plain words, what to say otherwise).
 
-    Yes/no features have no {value}: the phrase describes a "yes".
+    Yes/no features use the first phrase for yes and the second for no. The others use the second
+    when the value is empty; None means it never is. See `describe` for the parts in braces.
     """
     days = settings["department_window_days"]
+    few = f"Supplier has fewer than {settings['min_earlier_invoices']} earlier invoices to compare this amount with"
     phrases = {
-        "amount": "Invoice amount is {value:,.2f}",
-        "amount_log": "Invoice amount is large or small compared with other invoices",
-        "amount_zscore_history": "Amount is {value:.1f} times the usual spread away from this supplier's average so far",
-        "amount_ratio_history": "Amount is {value:.1f} times this supplier's usual invoice",
-        "days_since_previous": "Supplier's previous invoice was {value:.0f} days earlier",
+        "amount": ("Invoice amount is {value:,.2f}", None),
+        "amount_log": ("Invoice amount is {unlogged:,.2f}", None),
+        "amount_zscore_history": ("Amount is {short} times the usual variation {side} this supplier's average so far", few),
+        "amount_ratio_history": ("Amount is {short} times this supplier's usual invoice", few),
+        "days_since_previous": ("Supplier's previous invoice was {value:.0f} day(s) earlier",
+                                "This is the supplier's first invoice in the data"),
     }
     for window in settings["count_windows_days"]:
-        phrases[f"invoices_previous_{window}d"] = f"Supplier sent {{value:.0f}} invoices in the previous {window} days"
+        phrases[f"invoices_previous_{window}d"] = (
+            f"Supplier sent {{value:.0f}} other invoice(s) in the previous {window} days", None)
     return phrases | {
-        "amount_is_round": f"Amount is a round number (a multiple of {settings['round_amount_multiple']:,})",
-        "supplier_age_days": "Supplier has been registered for {value:,.0f} days",
-        "supplier_country_share": "{value:.1%} of all suppliers are from this supplier's country",
-        "supplier_risk_score": "Supplier's risk score in the source data is {value:.2f}",
-        "blacklisted_flag": "Supplier is marked as blacklisted in the source data",
-        "invoice_is_services": "Invoice is for services, not goods",
-        "payment_terms_days": "Payment is due in {value:.0f} days",
-        "submission_hour": "Invoice was submitted in the hour from {value:.0f}:00",
-        f"departments_previous_{days}d": f"Supplier billed {{value:.0f}} departments in the previous {days} days",
-        f"department_spend_share_{days}d":
-            f"Supplier received {{value:.1%}} of this department's spending in the previous {days} days",
-        "supplier_invoice_count_30d": "Source data counts {value:.0f} invoices from this supplier in 30 days",
-        "supplier_avg_amount_90d": "Source data gives this supplier's 90-day average invoice as {value:,.2f}",
-        "invoice_amount_zscore": "Amount is {value:.1f} times the usual spread away from the average of all invoices",
-        "duplicate_invoice_flag": "Source data marks this invoice as a possible duplicate",
-        "split_invoice_flag": "Source data marks this invoice as possibly split",
-        "late_night_submission_flag": "Source data marks this invoice as submitted late at night",
-        "ocr_total_extracted": "Total read from the invoice image is {value:,.2f}",
-        "image_tamper_flag": "Source data marks the invoice image as possibly altered",
+        "amount_is_round": (f"Amount is a round number (a multiple of {settings['round_amount_multiple']:,})",
+                            "Amount is not a round number"),
+        "supplier_age_days": ("Supplier has been registered for {value:,.0f} days", "Supplier's age is not recorded"),
+        "supplier_country_share": ("{value:.1%} of all suppliers are from this supplier's country",
+                                   "Supplier's country is not recorded"),
+        "supplier_risk_score": ("Supplier's risk score in the source data is {value:.2f}",
+                                "Supplier has no risk score in the source data"),
+        "blacklisted_flag": ("Supplier is marked as blacklisted in the source data",
+                             "Supplier is not marked as blacklisted in the source data"),
+        "invoice_is_services": ("Invoice is for services", "Invoice is for goods"),
+        "payment_terms_days": ("Payment is due in {value:.0f} days", "Payment terms are not recorded"),
+        "submission_hour": ("Invoice was submitted in the hour from {value:02.0f}:00", "Submission time is not recorded"),
+        f"departments_previous_{days}d": (f"Supplier billed {{value:.0f}} department(s) in the previous {days} days", None),
+        f"department_spend_share_{days}d": (
+            f"Supplier received {{value:.2%}} of this department's spending in the previous {days} days",
+            f"This department has no spending in the previous {days} days to compare with"),
+        "supplier_invoice_count_30d": ("Source data counts {value:.0f} invoice(s) from this supplier in 30 days",
+                                       "Source data has no 30-day invoice count for this supplier"),
+        "supplier_avg_amount_90d": ("Source data gives this supplier's 90-day average invoice as {value:,.2f}",
+                                    "Source data has no 90-day average for this supplier"),
+        "invoice_amount_zscore": ("Amount is {short} times the usual variation {side} the average of all invoices",
+                                  "Source data doesn't compare this amount with all invoices"),
+        "duplicate_invoice_flag": ("Source data marks this invoice as a possible duplicate",
+                                   "Source data does not mark this invoice as a duplicate"),
+        "split_invoice_flag": ("Source data marks this invoice as possibly split",
+                               "Source data does not mark this invoice as split"),
+        "late_night_submission_flag": ("Source data marks this invoice as submitted late at night",
+                                       "Source data does not mark this invoice as submitted late at night"),
+        "ocr_total_extracted": ("Total read from the invoice image is {value:,.2f}",
+                                "There is no total read from an invoice image"),
+        "image_tamper_flag": ("Source data marks the invoice image as possibly altered",
+                              "Source data does not mark an invoice image as altered"),
     }
+
+
+def describe(name, value, phrases):
+    """One feature of one invoice in plain words. `phrases` comes from feature_phrases."""
+    phrase, otherwise = phrases[name]
+    is_yes_no = "{" not in phrase
+    if np.isnan(value) or (is_yes_no and value == 0):
+        if otherwise is None:
+            raise ValueError(f"{name} should never be empty.")
+        return otherwise
+    size = abs(value)
+    return phrase.format(value=value, short=f"{size:,.1f}" if size >= 1 else f"{size:.2f}",
+                         side="above" if value >= 0 else "below",
+                         unlogged=np.expm1(value) if name == "amount_log" else value)
 
 
 def feature_names(settings, feature_set):
@@ -124,8 +155,8 @@ def add_supplier_history(df, settings):
     history = df.groupby(vendor)["amount"].expanding()
     mean, std = history.mean().to_numpy(), history.std().to_numpy()
     last = np.maximum(before - 1, 0)            # the last earlier invoice, where there is one
-    mean = np.where(earlier > 0, mean[last], np.nan)
-    std = np.where(earlier >= max(settings["min_earlier_invoices"], 2), std[last], np.nan)
+    enough = earlier >= settings["min_earlier_invoices"]
+    mean, std = np.where(enough, mean[last], np.nan), np.where(enough, std[last], np.nan)
     df["amount_zscore_history"] = (df["amount"] - mean) / np.where(std > 0, std, np.nan)
     df["amount_ratio_history"] = df["amount"] / np.where(mean > 0, mean, np.nan)
     df["days_since_previous"] = np.where(earlier > 0, day - day[last], np.nan)
