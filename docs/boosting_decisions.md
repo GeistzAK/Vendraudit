@@ -85,7 +85,7 @@ For flagged invoices, the median share of the total upward push is:
 
 The later reasons were often details that barely mattered, such as the supplier's country. Agreed with Himanshu on 2026-12-25: show only reasons with at least 5% of what raised the score (`reasons.min_share`), up to 3. A flagged invoice always keeps its strongest one.
 
-## Stage 3: placeholders and pipeline (2026-12-25)
+## Stage 3: teammates' parts and pipeline (2026-12-25)
 
 The teammates' defaults are in `docs/placeholder_defaults.md`. These choices are about the pipeline and boosting.
 
