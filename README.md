@@ -11,7 +11,11 @@ python -m pip install -r requirements.txt
 python -m pip install -e .
 ```
 
-Then put the Kaggle files in `data/raw/` (see [data/README.md](data/README.md)).
+Then put the Kaggle files in `data/raw/` (see [data/README.md](data/README.md)) and convert them:
+
+```powershell
+python scripts/prepare_data.py
+```
 
 ## Run
 

@@ -32,4 +32,10 @@ evaluation:
 
 leakage:
   tree_max_depth: 3
-  agreement_threshold: null              # open: agree before running E2
+  agreement_threshold: 0.91              # F1; agreed 2026-12-25, after the label counts were seen, before E2 ran
+  rebuilt_rules:                         # the label rules, read from the data for E2; not our detection rules
+    split_invoices_30d_above: 3
+    split_share_of_90d_average_below: 0.45
+    amount_zscore_above: 3
+    risk_score_above: 0.6
+    hour_before: 6

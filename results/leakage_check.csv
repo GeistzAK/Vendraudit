@@ -1,0 +1,9 @@
+check,flagged,precision,recall,f1,differs_from_rationale,threshold,reaches_threshold
+rule: SPLIT,42679,0.9794,0.6294,0.7663,0,0.9100,False
+rule: GHOST_SUPPLIER,15368,0.9809,0.2270,0.3687,0,0.9100,False
+rule: INFLATED,5667,0.9794,0.0836,0.1540,0,0.9100,False
+rule: DOC_TAMPER,2379,0.9794,0.0351,0.0677,0,0.9100,False
+rule: DUPLICATE,70,1.0000,0.0011,0.0021,0,0.9100,False
+any rebuilt rule,62964,0.9797,0.9289,0.9536,0,0.9100,True
+"decision tree, depth 3, 5-fold",61080,0.9796,0.9010,0.9387,,0.9100,True
+reference: the dataset's own rule tags,62964,0.9797,0.9289,0.9536,0,,
