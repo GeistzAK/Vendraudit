@@ -10,6 +10,7 @@ paths:
   scores: outputs/scores
   review_log: outputs/review_log.csv
   results: results
+  evaluation_files: outputs/evaluation   # pipeline's metrics, curves and run files; no leakage line, so not in Git
 
 rules:
   approval_limit: null                   # open: depends on the data
@@ -20,7 +21,28 @@ isolation_forest:
   n_estimators: 200
 
 boosting:
-  library: null                          # open: xgboost or lightgbm
+  library: xgboost
+  feature_set: all                       # all, or no_rule_columns (drops the adapter's LABEL_RULE_COLUMNS)
+  runs: {c1-all: all, c1-norule: no_rule_columns}  # feature set for each pipeline run ID
+  features:
+    count_windows_days: [7, 30]          # supplier's invoices in the previous N days
+    department_window_days: 90           # supplier-department links in the previous N days
+    round_amount_multiple: 100           # also covers multiples of 1,000
+    min_earlier_invoices: 5              # below this, the amount z-score and ratio stay empty; agreed 2026-12-25
+  trials: 50                             # random search, scored by validation PR-AUC
+  search:                                # lowest and highest value tried
+    max_depth: [2, 6]
+    learning_rate: [0.01, 0.3]           # log-uniform
+    min_child_weight: [1, 10]
+    subsample: [0.6, 1.0]
+    colsample_bytree: [0.6, 1.0]
+  max_trees: 1000
+  early_stopping_rounds: 50              # on validation log loss
+  threads: 2                             # fixed, because the thread count can change the last digits
+
+reasons:                                 # for boosting and the combined output
+  min_share: 0.05                        # of what raised the score; agreed 2026-12-25
+  max_count: 3
 
 scoring:
   combine: null                          # open: rank_average proposed
@@ -39,3 +61,27 @@ leakage:
     amount_zscore_above: 3
     risk_score_above: 0.6
     hour_before: 6
+
+# Working defaults for teammates' parts, so the pipeline runs. Reasons: docs/placeholder_defaults.md.
+# The owners' own settings (rules, scoring) stay null until they decide.
+placeholders:
+  rules:
+    duplicate_window_days: 30                # proposed by Himanshu, waiting for owner confirmation
+    near_duplicate_window_days: 7            # proposed by Himanshu, waiting for owner confirmation
+    near_duplicate_tolerance: 0.01           # proposed by Himanshu, waiting for owner confirmation
+    approval_limit: 10000                    # proposed by Himanshu, waiting for owner confirmation
+    split_window_days: 7                     # proposed by Himanshu, waiting for owner confirmation
+    split_min_invoices: 2                    # proposed by Himanshu, waiting for owner confirmation
+    split_lower_share: 0.8                   # proposed by Himanshu, waiting for owner confirmation
+    high_amount_modified_zscore: 3.5         # proposed by Himanshu, waiting for owner confirmation
+    high_amount_min_earlier: 5               # proposed by Himanshu, waiting for owner confirmation
+  isolation_forest:
+    feature_set: no_rule_columns             # proposed by Himanshu, waiting for owner confirmation
+    n_estimators: 200                        # proposed by Himanshu, waiting for owner confirmation
+    max_samples: 256                         # proposed by Himanshu, waiting for owner confirmation
+    flag_share: 0.05                         # proposed by Himanshu, waiting for owner confirmation
+    reasons_per_invoice: 2                   # proposed by Himanshu, waiting for owner confirmation
+  combine:
+    detectors: [rules, iforest, boosting]    # proposed by Himanshu, waiting for owner confirmation
+    vendor_top_invoices: 3                   # proposed by Himanshu, waiting for owner confirmation
+    flag_share: 0.05                         # proposed by Himanshu, waiting for owner confirmation
