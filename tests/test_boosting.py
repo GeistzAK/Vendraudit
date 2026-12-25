@@ -5,50 +5,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from vendraudit.data.splits import make_splits
+from small_data import CONFIG, FEATURES
 from vendraudit.detectors import boosting
-from vendraudit.features.record_features import FEATURE_SETS, KAGGLE_COLUMNS, feature_names, feature_phrases
+from vendraudit.features.record_features import FEATURE_SETS, feature_names, feature_phrases
+from vendraudit.scoring.reasons import FACT
 from vendraudit.scoring.score_file import load_scores, score_path
-
-FEATURES = {"count_windows_days": [7, 30], "department_window_days": 90,
-            "round_amount_multiple": 100, "min_earlier_invoices": 5}
-CONFIG = {
-    "run": {"seed": 42},
-    "paths": {"raw": "raw", "processed": "processed", "scores": "scores", "results": "results"},
-    "evaluation": {"budgets": [0.01, 0.05]},
-    "boosting": {
-        "library": "xgboost", "feature_set": "all", "features": FEATURES, "trials": 3,
-        "search": {"max_depth": [2, 3], "learning_rate": [0.05, 0.3], "min_child_weight": [1, 10],
-                   "subsample": [0.6, 1.0], "colsample_bytree": [0.6, 1.0]},
-        "max_trees": 30, "early_stopping_rounds": 5, "threads": 1, "reasons_per_invoice": 3},
-}
-
-
-@pytest.fixture
-def root(tmp_path):
-    """300 invoices from 10 suppliers. Large amounts are labelled as fraud."""
-    rng, n = np.random.default_rng(0), 300
-    ids = [f"I{i:03}" for i in range(n)]
-    amount = rng.lognormal(8, 1, n).round(2)
-    tables = {
-        "invoice": pd.DataFrame({
-            "invoice_id": ids, "vendor_id": [f"S{i}" for i in rng.integers(10, size=n)],
-            "department": [f"D{i}" for i in rng.integers(4, size=n)],
-            "date": pd.Timestamp("2023-01-01") + pd.to_timedelta(rng.integers(0, 300, n), unit="D"), "amount": amount}),
-        "source_invoice": pd.DataFrame({
-            "invoice_id": ids, "payment_terms": "NET30", "invoice_type": "GOODS",
-            "submission_hour": rng.integers(0, 24, n).astype(float), **{c: 0.0 for c in KAGGLE_COLUMNS}}),
-        "source_vendor": pd.DataFrame({
-            "vendor_id": [f"S{i}" for i in range(10)], "supplier_country": "ZA", "supplier_age_days": 400.0,
-            "supplier_risk_score": 0.1, "blacklisted_flag": 0.0}),
-        "label": pd.DataFrame({"record_id": ids, "entity_type": "invoice", "is_fraud": amount > np.quantile(amount, 0.8)}),
-    }
-    tables["split"] = make_splits(tables["label"], [0.6, 0.2, 0.2], 42)
-    (tmp_path / "processed").mkdir()
-    for name, df in tables.items():
-        df.to_parquet(tmp_path / "processed" / f"{name}.parquet", index=False)
-    return tmp_path
-
 
 def config(**changes):
     out = copy.deepcopy(CONFIG)
@@ -92,16 +53,30 @@ def test_every_flagged_invoice_has_a_plain_reason(root):
     assert reasons[scores["flagged"]].map(len).between(1, 3).all()
     names = feature_names(FEATURES, "all")
     for text in reasons.explode().dropna().unique():
-        assert "_" not in text and "SHAP" not in text and text not in names
+        assert "_" not in text and "SHAP" not in text and text not in names and FACT.search(text)
+
+
+NAMES = ["amount", "amount_log", "amount_ratio_history", "blacklisted_flag"]
+
+
+def reasons_for(pushed, flagged):
+    features = pd.DataFrame([[840.0, np.log1p(840), 4.2, 0.0]], columns=NAMES)
+    return boosting.make_reasons(features, np.array([pushed]), [flagged], feature_phrases(FEATURES), CONFIG["reasons"])[0]
 
 
 def test_reasons_are_the_strongest_upward_pushes():
-    names = ["amount", "amount_log", "amount_ratio_history", "blacklisted_flag"]
-    features = pd.DataFrame([[840.0, np.log1p(840), 4.2, 0.0]] * 2, columns=names)
-    pushed = np.array([[0.3, 0.3, 0.5, -2.0], [-1.0, 0.2, -0.1, -2.0]])
-    phrases = feature_phrases(FEATURES)
-    assert boosting.make_reasons(features, pushed, phrases, 3) == [
-        ["Invoice amount is 840.00", "Amount is 4.2 times this supplier's usual invoice"], []]
+    assert reasons_for([0.3, 0.3, 0.5, -2.0], False) == [
+        "Invoice amount is R 840.00", "Amount is 4.2 times this supplier's usual invoice (R 840.00 against R 200.00)"]
+
+
+def test_weak_reasons_are_hidden():
+    assert reasons_for([0.96, 0.0, 0.04, 0.0], True) == ["Invoice amount is R 840.00"]
+    assert len(reasons_for([0.94, 0.0, 0.06, 0.0], True)) == 2
+
+
+def test_only_flagged_invoices_must_have_a_reason():
+    assert reasons_for([-1.0, 0.2, -0.1, -2.0], False) == []
+    assert reasons_for([-1.0, 0.2, -0.1, -2.0], True) == [f"{boosting.NO_REASON} (invoice amount R 840.00)"]
 
 
 def test_same_seed_gives_identical_files(root):

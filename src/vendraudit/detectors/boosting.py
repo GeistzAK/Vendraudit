@@ -20,6 +20,7 @@ from sklearn.metrics import average_precision_score
 from vendraudit.evaluation.experiments import dataset_version, git_state
 from vendraudit.evaluation.metrics import budget_to_k
 from vendraudit.features.record_features import FEATURE_SETS, build_features, describe, feature_phrases, load_tables
+from vendraudit.scoring.reasons import pick, with_fact
 from vendraudit.scoring.score_file import make_scores, save_scores
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -47,9 +48,8 @@ def run(run_id, config, root):
     budget = max(config["evaluation"]["budgets"])
     cutoff = top_share_cutoff(scores[parts["val"].index], budget)
     flagged = scores >= cutoff
-    reasons = make_reasons(features, contributions[:, :-1], feature_phrases(settings["features"]),
-                           settings["reasons_per_invoice"])
-    reasons = [r or [NO_REASON] if f else r for r, f in zip(reasons, flagged)]
+    reasons = make_reasons(features, contributions[:, :-1], flagged, feature_phrases(settings["features"]),
+                           config["reasons"])
     save_scores(make_scores("boosting", run_id, features.index, scores, flagged, reasons,
                             make_signals(features.columns, contributions)), root / paths["scores"])
 
@@ -113,16 +113,18 @@ def top_share_cutoff(scores, share):
     return float(scores.sort_values(ascending=False).iloc[budget_to_k(share, len(scores)) - 1])
 
 
-def make_reasons(features, contributions, phrases, count):
+def make_reasons(features, contributions, flagged, phrases, limits):
     """For each invoice, the features that raised its score most, in plain words, strongest first."""
-    names, contributions = list(features.columns), contributions.copy()
+    names, raised = list(features.columns), contributions.astype("float64")
     # The amount and its log say the same thing, so they count as one reason.
     amount, amount_log = names.index("amount"), names.index("amount_log")
-    contributions[:, amount] += contributions[:, amount_log]
-    contributions[:, amount_log] = 0
-    order = np.argsort(-contributions, axis=1, kind="stable")[:, :count]
-    return [[describe(names[i], row[i], phrases) for i in top if pushed[i] > 0]
-            for row, pushed, top in zip(features.to_numpy(), contributions, order)]
+    raised[:, amount] += raised[:, amount_log]
+    raised[:, amount_log] = 0
+    reasons = []
+    for row, pushed, flag in zip(features.to_numpy(), raised, flagged):
+        found = [describe(names[i], row[i], phrases, row[amount]) for i in pick(pushed, limits, always_one=flag)]
+        reasons.append(found or ([with_fact(NO_REASON, row[amount])] if flag else []))
+    return reasons
 
 
 def make_signals(names, contributions):

@@ -7,6 +7,7 @@ import pytest
 from vendraudit.data.adapters.kaggle_invoice import LABEL_RULE_COLUMNS
 from vendraudit.features.record_features import (FEATURE_SETS, KAGGLE_COLUMNS, build_features, describe,
                                                  feature_phrases)
+from vendraudit.scoring.reasons import FACT
 
 SETTINGS = {"count_windows_days": [7, 30], "department_window_days": 90,
             "round_amount_multiple": 100, "min_earlier_invoices": 2}
@@ -170,20 +171,21 @@ def test_every_feature_has_plain_words(tables):
     phrases = feature_phrases(SETTINGS)
     built = build_features(tables, boosting())
     assert set(phrases) == set(built.columns)
-    for name, (_, otherwise) in phrases.items():
-        texts = [describe(name, value, phrases) for value in [1.0, *built[name]] if otherwise or not np.isnan(value)]
-        texts += [otherwise] if otherwise else []
-        assert all(text and not set("{}_") & set(text) and "nan" not in text for text in texts), name
+    for name, (phrase, otherwise) in phrases.items():
+        texts = [describe(name, value, phrases, 840.0) for value in [1.0, *built[name]] if otherwise or not np.isnan(value)]
+        texts += [describe(name, 0.0 if "{" not in phrase else np.nan, phrases, 840.0)] if otherwise else []
+        assert all(FACT.search(text) and not set("{}_") & set(text) and "nan" not in text for text in texts), name
 
 
 @pytest.mark.parametrize("name, value, expected", [
-    ("amount_ratio_history", 4.2, "Amount is 4.2 times this supplier's usual invoice"),
-    ("amount_ratio_history", 0.234, "Amount is 0.23 times this supplier's usual invoice"),
-    ("amount_zscore_history", -1.5, "Amount is 1.5 times the usual variation below this supplier's average so far"),
-    ("amount_log", np.log1p(1234.5), "Invoice amount is 1,234.50"),
-    ("days_since_previous", np.nan, "This is the supplier's first invoice in the data"),
-    ("blacklisted_flag", 1.0, "Supplier is marked as blacklisted in the source data"),
-    ("blacklisted_flag", 0.0, "Supplier is not marked as blacklisted in the source data"),
+    ("amount_ratio_history", 4.2, "Amount is 4.2 times this supplier's usual invoice (R 840.00 against R 200.00)"),
+    ("amount_ratio_history", 0.21, "Amount is 0.21 times this supplier's usual invoice (R 840.00 against R 4,000.00)"),
+    ("amount_zscore_history", -1.5, "Amount is 1.5 times the usual variation below this supplier's average so far "
+                                    "(invoice amount R 840.00)"),
+    ("amount_log", np.log1p(840), "Invoice amount is R 840.00"),
+    ("days_since_previous", np.nan, "This is the supplier's first invoice in the data (invoice amount R 840.00)"),
+    ("blacklisted_flag", 1.0, "Supplier is marked as blacklisted in the source data (invoice amount R 840.00)"),
+    ("blacklisted_flag", 0.0, "Supplier is not marked as blacklisted in the source data (invoice amount R 840.00)"),
 ])
 def test_plain_words(name, value, expected):
-    assert describe(name, value, feature_phrases(SETTINGS)) == expected
+    assert describe(name, value, feature_phrases(SETTINGS), 840.0) == expected

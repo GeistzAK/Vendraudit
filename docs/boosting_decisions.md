@@ -73,7 +73,7 @@ They are kept because `all` is defined as including them. None of them are in `n
 - The files from `scripts/evaluate_run.py` don't have the leakage line, and adding it would mean changing shared code. They stay out of Git; the same numbers are in `results/boosting_validation.md`, which has it.
 - **`run_c1-norule_val.json` from `scripts/evaluate_run.py` shows `feature_set: all`,** because that script copies `config.yaml` as it stands. `boosting_c1-norule.json` has the right one.
 
-### Open: weak second and third reasons
+### Weak second and third reasons
 
 For flagged invoices, the median share of the total upward push is:
 
@@ -83,4 +83,15 @@ For flagged invoices, the median share of the total upward push is:
 | Second | 2% | 5% |
 | Third | 0.5% | 2% |
 
-The later reasons are often details that barely mattered, such as the supplier's country. Showing only reasons above a minimum share would remove them. With a minimum of 5%, every flagged invoice keeps at least one. Not changed yet: Himanshu to decide.
+The later reasons were often details that barely mattered, such as the supplier's country. Agreed with Himanshu on 2026-12-25: show only reasons with at least 5% of what raised the score (`reasons.min_share`), up to 3. A flagged invoice always keeps its strongest one.
+
+## Stage 3: placeholders and pipeline (2026-12-25)
+
+The teammates' defaults are in `docs/placeholder_defaults.md`. These choices are about the pipeline and boosting.
+
+- **Every reason now has a fact to check.** Amounts are in rand, and a reason without an amount, invoice ID or number of days gets the invoice amount in brackets.
+- **"Fit on train only" covers the new parts:** the rules' medians, and the Isolation Forest and combined ranges and cut-offs. Two approved earlier choices stay as they were: record features use a supplier's earlier invoices from any set, and the boosting cut-off comes from validation.
+- **The feature set comes from the run ID** (`boosting.runs`).
+- **The evaluation module's own files go to `outputs/evaluation/`,** which Git ignores, because they don't carry the leakage line. The same metrics, with the line, are in `results/validation_<run_id>.md`. The run file there now has the right feature set, which replaces the Stage 2 note above.
+- **Rules and Isolation Forest are the same in both runs,** because they don't use the boosting feature set.
+- **The pipeline can't evaluate the test set.** It always uses validation.
