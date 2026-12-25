@@ -71,3 +71,16 @@ They are kept because `all` is defined as including them. None of them are in `n
 
 - `results/boosting_<run_id>.json` holds the settings, all trials and the cut-off, with the leakage line.
 - The files from `scripts/evaluate_run.py` don't have the leakage line, and adding it would mean changing shared code. They stay out of Git; the same numbers are in `results/boosting_validation.md`, which has it.
+- **`run_c1-norule_val.json` from `scripts/evaluate_run.py` shows `feature_set: all`,** because that script copies `config.yaml` as it stands. `boosting_c1-norule.json` has the right one.
+
+### Open: weak second and third reasons
+
+For flagged invoices, the median share of the total upward push is:
+
+| Reason | `c1-all` | `c1-norule` |
+| --- | --- | --- |
+| First | 96% | 91% |
+| Second | 2% | 5% |
+| Third | 0.5% | 2% |
+
+The later reasons are often details that barely mattered, such as the supplier's country. Showing only reasons above a minimum share would remove them. With a minimum of 5%, every flagged invoice keeps at least one. Not changed yet: Himanshu to decide.
