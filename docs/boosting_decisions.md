@@ -1,0 +1,49 @@
+# Record features and gradient boosting: decisions
+
+Labels leak (E2); these results test the pipeline, not detection ability.
+
+Choices the project brief doesn't settle, or that a reviewer may question. Newest stage last.
+
+## Stage 1: config and record features (2026-12-25)
+
+### Agreed with Himanshu
+
+- **`avg_invoice_amount` is in neither feature set.** It is one average per supplier, attached to every invoice. Its correlation with the supplier's average over all of 2023 is 0.996, so it appears to include later invoices. It is not in `LABEL_RULE_COLUMNS`, so `no_rule_columns` would have kept it.
+- **`AI_USE.md` stays local,** because `.gitignore` excludes it.
+
+### The leakage remains in both sets
+
+`no_rule_columns` removes the columns, not the leakage. SPLIT, INFLATED and DUPLICATE can be rebuilt from supplier, date and amount (`results/leakage_check.md`). Our own `invoices_previous_30d` and `amount_ratio_history` are close to the two inputs of the SPLIT rule, the most common one.
+
+### What each set contains
+
+- `no_rule_columns` (14 features) has our own features plus the supplier's age and country. The supplier's risk score, the blacklist mark and submission hour are label rule columns, so they are out.
+- `all` (25 features) adds those three and Kaggle's ready-made columns.
+- The two image columns are Kaggle-provided, so they are only in `all`. They are empty for 85% of invoices.
+- Left out of both: Kaggle's own `split`, which is not a property of the invoice, and `currency`, which is always ZAR.
+
+### Some Kaggle columns in `all` use later invoices
+
+The rule about earlier invoices holds for the features we compute, but not for all of Kaggle's:
+
+- `invoice_amount_zscore` uses the average and spread of all 300,000 invoices.
+- `duplicate_invoice_flag` marks both invoices of a pair, including the first one, before its repeat arrives.
+- `supplier_invoice_count_30d` and `supplier_avg_amount_90d` match a window that includes the invoice itself for about 82% of invoices. The rest were not explained.
+
+They are kept because `all` is defined as including them. None of them are in `no_rule_columns`.
+
+### How history is counted
+
+- **Earlier means an earlier date.** Invoices from the same day are left out, because dates have no time. The previous 7 days are the 7 days before the invoice's date.
+- **History crosses our train, validation and test sets.** The split is random, so an invoice's history can include amounts and dates from any set. Labels are never used.
+- **Too little history gives an empty value,** which XGBoost accepts. The ratio needs 1 earlier invoice and the z-score needs 2 (`min_earlier_invoices`). With only 2, the z-score can be extreme (up to 1,855). A higher minimum would calm it.
+- **History starts on 2023-01-01,** so counts are low for early invoices.
+
+### Encodings and settings
+
+- **Country** is the share of suppliers from the same country. There are 126 countries, and numbering them would give a meaningless order. Countries with equal shares look the same to the model.
+- **Supplier age** is used as given. The data doesn't say what date it was measured on.
+- **Payment terms** are the number of days (NET30 is 30). Invoice type is 1 for services, 0 for goods. An unknown value stops the build.
+- **Round amount** is one flag for multiples of 100, which also covers 1,000. Only 32 of 300,000 invoices are round, so expect it to add nothing here.
+- **Windows and the round multiple** are in `config.yaml` under `boosting.features`.
+- **The unused `lightgbm` line** was removed from `requirements.txt`, since the library is now chosen.

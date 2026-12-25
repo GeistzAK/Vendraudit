@@ -9,6 +9,5 @@ matplotlib==3.11.2
 PyYAML==6.0.5
 pytest==9.2.0
 
-# Gradient boosting: not decided yet. Uncomment one and set boosting.library in config.yaml.
-# xgboost==3.2.0
-# lightgbm==4.7.0
+# Gradient boosting (boosting.library in config.yaml)
+xgboost==3.2.0
