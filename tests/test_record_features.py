@@ -10,7 +10,7 @@ from vendraudit.features.record_features import (FEATURE_SETS, KAGGLE_COLUMNS, b
 from vendraudit.scoring.reasons import FACT
 
 SETTINGS = {"count_windows_days": [7, 30], "department_window_days": 90,
-            "round_amount_multiple": 100, "min_earlier_invoices": 2}
+            "round_amount_multiple": 100, "min_earlier_invoices": 2, "approval_limit": 10000}
 
 
 def boosting(feature_set="all"):
@@ -189,3 +189,18 @@ def test_every_feature_has_plain_words(tables):
 ])
 def test_plain_words(name, value, expected):
     assert describe(name, value, feature_phrases(SETTINGS), 840.0) == expected
+
+
+def test_share_of_approval_limit(tables):
+    built = build_features(tables, boosting("no_rule_columns"))
+    amounts = tables["invoice"].set_index("invoice_id")["amount"].loc[built.index]
+    assert np.allclose(built["share_of_approval_limit"], amounts / 10000)
+    phrases = feature_phrases(SETTINGS)
+    assert describe("share_of_approval_limit", 0.95, phrases, 9500) == "Amount is 95% of the R 10,000.00 approval limit"
+
+
+def test_approval_limit_matches_the_rules():
+    import yaml
+    from pathlib import Path
+    config = yaml.safe_load((Path(__file__).parents[1] / "config.yaml").read_text(encoding="utf-8"))
+    assert config["boosting"]["features"]["approval_limit"] == config["placeholders"]["rules"]["approval_limit"]

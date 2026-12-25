@@ -54,6 +54,7 @@ def feature_phrases(settings):
         phrases[f"invoices_previous_{window}d"] = (
             f"Supplier sent {{value:.0f}} other invoice(s) in the previous {window} days", None)
     return phrases | {
+        "share_of_approval_limit": (f"Amount is {{value:.0%}} of the {rand(settings['approval_limit'])} approval limit", None),
         "amount_is_round": (f"Amount is a round number (a multiple of {settings['round_amount_multiple']:,})",
                             "Amount is not a round number"),
         "supplier_age_days": ("Supplier has been registered for {value:,.0f} days", "Supplier's age is not recorded"),
@@ -128,6 +129,8 @@ def build_features(tables, boosting):
     df = df.sort_values(["vendor_id", "date", "invoice_id"], ignore_index=True)
 
     df["amount_log"] = np.log1p(df["amount"])
+    # How close the amount is to the approval limit: just under 1 is "just below the limit".
+    df["share_of_approval_limit"] = df["amount"] / settings["approval_limit"]
     cents = (df["amount"] * 100).round().astype("int64")
     df["amount_is_round"] = (cents % (settings["round_amount_multiple"] * 100) == 0).astype(float)
     add_supplier_history(df, settings)

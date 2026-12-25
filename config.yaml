@@ -22,13 +22,14 @@ isolation_forest:
 
 boosting:
   library: xgboost
-  feature_set: all                       # all, or no_rule_columns (drops the adapter's LABEL_RULE_COLUMNS)
+  feature_set: no_rule_columns           # main result. "all" adds the label-rule columns; kept only to show the leakage (E2)
   runs: {c1-all: all, c1-norule: no_rule_columns}  # feature set for each pipeline run ID
   features:
     count_windows_days: [7, 30]          # supplier's invoices in the previous N days
     department_window_days: 90           # supplier-department links in the previous N days
     round_amount_multiple: 100           # also covers multiples of 1,000
     min_earlier_invoices: 5              # below this, the amount z-score and ratio stay empty; agreed 2026-12-25
+    approval_limit: 10000                # ZAR; must equal placeholders.rules.approval_limit (a test checks this)
   trials: 50                             # random search, scored by validation PR-AUC
   search:                                # lowest and highest value tried
     max_depth: [2, 6]
