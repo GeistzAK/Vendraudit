@@ -44,7 +44,7 @@ def summary(run_id, feature_set, metrics):
     detectors = list(metrics["detector"].unique())
     lines = [f"# Validation results: {run_id}", "", f"**{boosting.LEAKAGE_NOTE}**", "",
              f"Gradient boosting used the `{feature_set}` features. Rules and Isolation Forest don't depend on that "
-             "choice. Rules, Isolation Forest and Combined are placeholders.", "",
+             "choice. Rules, Isolation Forest and Combined are the Capstone 1 versions of Reeva's and Aditya's parts.", "",
              "| Measure | " + " | ".join(NAMES[d] for d in detectors) + " | Random | Perfect |",
              "| --- |" + " --- |" * (len(detectors) + 2)]
     for (metric, budget), rows in metrics.groupby(["metric", "budget"], sort=False, dropna=False):

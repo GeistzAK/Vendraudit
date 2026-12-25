@@ -2,7 +2,7 @@
 
 **Labels leak (E2); these results test the pipeline, not detection ability.**
 
-Gradient boosting used the `all` features. Rules and Isolation Forest don't depend on that choice. Rules, Isolation Forest and Combined are placeholders.
+Gradient boosting used the `all` features. Rules and Isolation Forest don't depend on that choice. Rules, Isolation Forest and Combined are the Capstone 1 versions of Reeva's and Aditya's parts.
 
 | Measure | Rules | Isolation Forest | Gradient boosting | Combined | Random | Perfect |
 | --- | --- | --- | --- | --- | --- | --- |

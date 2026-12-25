@@ -1,5 +1,5 @@
-# PLACEHOLDER: simple working version so the pipeline runs end to end.
-# To be replaced by Aditya's version. Not part of Himanshu's contribution.
+# Capstone 1 version of Aditya's part (combined risk score). Aditya owns and presents this part;
+# the code was written by Himanshu with Claude Code. Settings and reasons: docs/placeholder_defaults.md.
 """Combine the detectors into one score per invoice and one per supplier.
 
 Invoice score = equal-weight mean of the detectors' rank-normalised scores.
