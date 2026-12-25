@@ -55,7 +55,7 @@ def apply_rules(tables, train_ids, settings):
     vendors = tables["source_vendor"]
     blacklisted = df["vendor_id"].isin(vendors.loc[vendors["blacklisted_flag"] == 1, "vendor_id"])
     found.loc[blacklisted, "blacklisted"] = [
-        with_fact("Supplier is on the blacklist", a) for a in df.loc[blacklisted, "amount"]]
+        f"Supplier {v} is on the blacklist" for v in df.loc[blacklisted, "vendor_id"]]
     found.index = pd.Index(df["invoice_id"])
     return found.loc[invoices["invoice_id"]]
 
