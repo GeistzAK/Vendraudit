@@ -10,6 +10,9 @@ outputs/*
 outputs/scores/*
 !outputs/scores/.gitkeep
 
+# Results from made-up scores
+results/*_mock_*
+
 # Python
 .venv/
 __pycache__/

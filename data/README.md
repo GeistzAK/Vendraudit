@@ -22,6 +22,8 @@ Decided on 2026-12-25: stay with this dataset for the Capstone 1 prototype even 
 - 300,000 invoices from 2023, all in ZAR, with 2,000 suppliers and 50 departments. Every table joins with no missing or repeated keys.
 - 66,410 invoices (22.14%) are labelled as fraud, so fraud is not rare here. A random ranking already scores about 0.22 on precision@k.
 - The provided split is by date: 70% train, 10% validation, 20% test, with a similar fraud rate in each (22.0% to 22.6%). All 2,000 suppliers appear in every part.
+- We use our own split instead: 60% train, 20% validation, 20% test, random and stratified by label (22.14% in each), agreed on 2026-12-25. It mixes dates, so it doesn't test how a detector does on later invoices.
+- Every supplier has at least one invoice labelled as fraud, and there are no supplier labels, so supplier rankings can't be scored yet.
 
 ## Selection criteria (Chapter 3, Table 3.5)
 
