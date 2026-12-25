@@ -1,7 +1,7 @@
 """One row of features per invoice, for the record-level detectors.
 
 Read:   build_features(load_tables(folder), config["boosting"])
-Names:  describe(name, value, feature_phrases(config["boosting"]["features"])) puts one value in plain words.
+Names:  describe(name, value, feature_phrases(config["boosting"]["features"]), amount) puts one value in plain words.
 
 Supplier and department history uses invoices dated before the invoice's own date. Invoices from
 the same day are left out, because the data doesn't say which came first. Labels are never read.
@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from vendraudit.data.adapters.kaggle_invoice import LABEL_RULE_COLUMNS
+from vendraudit.scoring.reasons import rand, with_fact
 
 FEATURE_SETS = ["all", "no_rule_columns"]
 INPUT_TABLES = ["invoice", "source_invoice", "source_vendor"]
@@ -42,10 +43,10 @@ def feature_phrases(settings):
     days = settings["department_window_days"]
     few = f"Supplier has fewer than {settings['min_earlier_invoices']} earlier invoices to compare this amount with"
     phrases = {
-        "amount": ("Invoice amount is {value:,.2f}", None),
-        "amount_log": ("Invoice amount is {unlogged:,.2f}", None),
+        "amount": ("Invoice amount is {amount}", None),
+        "amount_log": ("Invoice amount is {amount}", None),
         "amount_zscore_history": ("Amount is {short} times the usual variation {side} this supplier's average so far", few),
-        "amount_ratio_history": ("Amount is {short} times this supplier's usual invoice", few),
+        "amount_ratio_history": ("Amount is {short} times this supplier's usual invoice ({amount} against {usual})", few),
         "days_since_previous": ("Supplier's previous invoice was {value:.0f} day(s) earlier",
                                 "This is the supplier's first invoice in the data"),
     }
@@ -71,7 +72,7 @@ def feature_phrases(settings):
             f"This department has no spending in the previous {days} days to compare with"),
         "supplier_invoice_count_30d": ("Source data counts {value:.0f} invoice(s) from this supplier in 30 days",
                                        "Source data has no 30-day invoice count for this supplier"),
-        "supplier_avg_amount_90d": ("Source data gives this supplier's 90-day average invoice as {value:,.2f}",
+        "supplier_avg_amount_90d": ("Source data gives this supplier's 90-day average invoice as {rand}",
                                     "Source data has no 90-day average for this supplier"),
         "invoice_amount_zscore": ("Amount is {short} times the usual variation {side} the average of all invoices",
                                   "Source data doesn't compare this amount with all invoices"),
@@ -81,25 +82,26 @@ def feature_phrases(settings):
                                "Source data does not mark this invoice as split"),
         "late_night_submission_flag": ("Source data marks this invoice as submitted late at night",
                                        "Source data does not mark this invoice as submitted late at night"),
-        "ocr_total_extracted": ("Total read from the invoice image is {value:,.2f}",
+        "ocr_total_extracted": ("Total read from the invoice image is {rand}",
                                 "There is no total read from an invoice image"),
         "image_tamper_flag": ("Source data marks the invoice image as possibly altered",
                               "Source data does not mark an invoice image as altered"),
     }
 
 
-def describe(name, value, phrases):
-    """One feature of one invoice in plain words. `phrases` comes from feature_phrases."""
+def describe(name, value, phrases, amount):
+    """One feature of one invoice in plain words, with a fact to check. `amount` is the invoice's."""
     phrase, otherwise = phrases[name]
     is_yes_no = "{" not in phrase
     if np.isnan(value) or (is_yes_no and value == 0):
         if otherwise is None:
             raise ValueError(f"{name} should never be empty.")
-        return otherwise
+        return with_fact(otherwise, amount)
     size = abs(value)
-    return phrase.format(value=value, short=f"{size:,.1f}" if size >= 1 else f"{size:.2f}",
-                         side="above" if value >= 0 else "below",
-                         unlogged=np.expm1(value) if name == "amount_log" else value)
+    text = phrase.format(value=value, short=f"{size:,.1f}" if size >= 1 else f"{size:.2f}",
+                         side="above" if value >= 0 else "below", rand=rand(value), amount=rand(amount),
+                         usual=rand(amount / value) if name == "amount_ratio_history" else "")
+    return with_fact(text, amount)
 
 
 def feature_names(settings, feature_set):
