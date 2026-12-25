@@ -1,0 +1,180 @@
+"""One row of features per invoice, for the record-level detectors.
+
+Read:   build_features(load_tables(folder), config["boosting"])
+Names:  feature_phrases(config["boosting"]["features"]) gives each feature in plain words.
+
+Supplier and department history uses invoices dated before the invoice's own date. Invoices from
+the same day are left out, because the data doesn't say which came first. Labels are never read.
+Some Kaggle columns in the "all" set do use later invoices (see docs/boosting_decisions.md).
+"""
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from vendraudit.data.adapters.kaggle_invoice import LABEL_RULE_COLUMNS
+
+FEATURE_SETS = ["all", "no_rule_columns"]
+INPUT_TABLES = ["invoice", "source_invoice", "source_vendor"]
+
+# Kaggle's ready-made columns, only in the "all" set. Left out of both sets: avg_invoice_amount
+# (an average over the whole year), split (Kaggle's own split) and currency (always ZAR).
+KAGGLE_COLUMNS = [
+    "supplier_invoice_count_30d", "supplier_avg_amount_90d", "invoice_amount_zscore",
+    "duplicate_invoice_flag", "split_invoice_flag", "late_night_submission_flag",
+    "ocr_total_extracted", "image_tamper_flag",
+]
+INVOICE_TYPES = {"GOODS": 0.0, "SERVICES": 1.0}
+
+
+def load_tables(folder):
+    """Read only the tables the features need. The label table is not one of them."""
+    return {name: pd.read_parquet(Path(folder) / f"{name}.parquet") for name in INPUT_TABLES}
+
+
+def feature_phrases(settings):
+    """Every feature name -> what it means in plain words. {value} is the invoice's own value.
+
+    Yes/no features have no {value}: the phrase describes a "yes".
+    """
+    days = settings["department_window_days"]
+    phrases = {
+        "amount": "Invoice amount is {value:,.2f}",
+        "amount_log": "Invoice amount is large or small compared with other invoices",
+        "amount_zscore_history": "Amount is {value:.1f} times the usual spread away from this supplier's average so far",
+        "amount_ratio_history": "Amount is {value:.1f} times this supplier's usual invoice",
+        "days_since_previous": "Supplier's previous invoice was {value:.0f} days earlier",
+    }
+    for window in settings["count_windows_days"]:
+        phrases[f"invoices_previous_{window}d"] = f"Supplier sent {{value:.0f}} invoices in the previous {window} days"
+    return phrases | {
+        "amount_is_round": f"Amount is a round number (a multiple of {settings['round_amount_multiple']:,})",
+        "supplier_age_days": "Supplier has been registered for {value:,.0f} days",
+        "supplier_country_share": "{value:.1%} of all suppliers are from this supplier's country",
+        "supplier_risk_score": "Supplier's risk score in the source data is {value:.2f}",
+        "blacklisted_flag": "Supplier is marked as blacklisted in the source data",
+        "invoice_is_services": "Invoice is for services, not goods",
+        "payment_terms_days": "Payment is due in {value:.0f} days",
+        "submission_hour": "Invoice was submitted in the hour from {value:.0f}:00",
+        f"departments_previous_{days}d": f"Supplier billed {{value:.0f}} departments in the previous {days} days",
+        f"department_spend_share_{days}d":
+            f"Supplier received {{value:.1%}} of this department's spending in the previous {days} days",
+        "supplier_invoice_count_30d": "Source data counts {value:.0f} invoices from this supplier in 30 days",
+        "supplier_avg_amount_90d": "Source data gives this supplier's 90-day average invoice as {value:,.2f}",
+        "invoice_amount_zscore": "Amount is {value:.1f} times the usual spread away from the average of all invoices",
+        "duplicate_invoice_flag": "Source data marks this invoice as a possible duplicate",
+        "split_invoice_flag": "Source data marks this invoice as possibly split",
+        "late_night_submission_flag": "Source data marks this invoice as submitted late at night",
+        "ocr_total_extracted": "Total read from the invoice image is {value:,.2f}",
+        "image_tamper_flag": "Source data marks the invoice image as possibly altered",
+    }
+
+
+def feature_names(settings, feature_set):
+    names = list(feature_phrases(settings))
+    if feature_set == "all":
+        return names
+    if feature_set == "no_rule_columns":
+        return [n for n in names if n not in LABEL_RULE_COLUMNS and n not in KAGGLE_COLUMNS]
+    raise ValueError(f"boosting.feature_set in config.yaml must be one of {', '.join(FEATURE_SETS)}.")
+
+
+def build_features(tables, boosting):
+    """Return the chosen feature set, indexed by invoice_id in the invoice table's order.
+
+    `boosting` is that section of config.yaml. Empty values mean there is not enough history.
+    """
+    settings = boosting["features"]
+    names = feature_names(settings, boosting["feature_set"])
+    source_vendor = tables["source_vendor"]
+    invoices = tables["invoice"][["invoice_id", "vendor_id", "department", "date", "amount"]]
+    df = (invoices.merge(tables["source_invoice"], on="invoice_id", how="left", validate="one_to_one")
+          .merge(source_vendor, on="vendor_id", how="left", validate="many_to_one"))
+    # A fixed order, so the result doesn't depend on how the rows were stored.
+    df = df.sort_values(["vendor_id", "date", "invoice_id"], ignore_index=True)
+
+    df["amount_log"] = np.log1p(df["amount"])
+    cents = (df["amount"] * 100).round().astype("int64")
+    df["amount_is_round"] = (cents % (settings["round_amount_multiple"] * 100) == 0).astype(float)
+    add_supplier_history(df, settings)
+    add_department_links(df, cents, settings["department_window_days"])
+
+    df["supplier_country_share"] = df["supplier_country"].map(source_vendor["supplier_country"].value_counts(normalize=True))
+    df["invoice_is_services"] = to_number(df["invoice_type"], df["invoice_type"].map(INVOICE_TYPES))
+    terms = df["payment_terms"].str.extract(r"^NET(\d+)$", expand=False).astype(float)
+    df["payment_terms_days"] = to_number(df["payment_terms"], terms)
+    return df.set_index("invoice_id")[names].astype("float64").loc[invoices["invoice_id"]]
+
+
+def to_number(original, converted):
+    """Stop on a value we don't know how to convert, so it isn't mistaken for an empty one."""
+    unknown = original[original.notna() & converted.isna()].unique()
+    if len(unknown):
+        raise ValueError(f"{original.name}: can't convert {', '.join(sorted(unknown))}.")
+    return converted
+
+
+def add_supplier_history(df, settings):
+    """Add the supplier's earlier amounts and timing. `df` is sorted by supplier and date."""
+    vendor, day = pd.factorize(df["vendor_id"])[0], day_numbers(df["date"])
+    first = window_start(vendor, day)
+    before = window_start(vendor, day, 0)       # the supplier's first row on the invoice's own date
+    earlier = before - first
+    history = df.groupby(vendor)["amount"].expanding()
+    mean, std = history.mean().to_numpy(), history.std().to_numpy()
+    last = np.maximum(before - 1, 0)            # the last earlier invoice, where there is one
+    mean = np.where(earlier > 0, mean[last], np.nan)
+    std = np.where(earlier >= max(settings["min_earlier_invoices"], 2), std[last], np.nan)
+    df["amount_zscore_history"] = (df["amount"] - mean) / np.where(std > 0, std, np.nan)
+    df["amount_ratio_history"] = df["amount"] / np.where(mean > 0, mean, np.nan)
+    df["days_since_previous"] = np.where(earlier > 0, day - day[last], np.nan)
+    for window in settings["count_windows_days"]:
+        df[f"invoices_previous_{window}d"] = before - window_start(vendor, day, window)
+
+
+def add_department_links(df, cents, window):
+    """Add how many departments the supplier billed, and its share of this department's spend."""
+    day, department = day_numbers(df["date"]), pd.factorize(df["department"], sort=True)[0]
+    vendor = pd.factorize(df["vendor_id"])[0]
+    known = department >= 0
+
+    one_hot = np.zeros((len(df), department.max(initial=0) + 1), dtype="float32")
+    one_hot[np.flatnonzero(known), department[known]] = 1
+    counts = np.zeros(len(df))
+    for rows in df.groupby(vendor).indices.values():
+        gap = day[rows][:, None] - day[rows][None, :]
+        in_window = ((gap > 0) & (gap <= window)).astype("float32")
+        counts[rows] = (in_window @ one_hot[rows] > 0).sum(axis=1)
+    df[f"departments_previous_{window}d"] = counts
+
+    pair = vendor.astype("int64") * (department.max(initial=0) + 1) + department
+    supplier_spend = spend_before(pair, day, cents.to_numpy(), window)
+    department_spend = spend_before(department, day, cents.to_numpy(), window)
+    usable = known & (department_spend > 0)
+    df[f"department_spend_share_{window}d"] = np.where(usable, supplier_spend / np.where(usable, department_spend, 1), np.nan)
+
+
+def spend_before(group, day, cents, window):
+    """Cents spent within `group` in the `window` days before each row's date."""
+    order = np.lexsort((day, group))
+    group, day = group[order], day[order]
+    total = np.concatenate([[0], np.cumsum(cents[order])])
+    out = np.empty(len(order), dtype="int64")
+    out[order] = total[window_start(group, day, 0)] - total[window_start(group, day, window)]
+    return out
+
+
+def day_numbers(dates):
+    return (dates - dates.min()).dt.days.to_numpy()
+
+
+def window_start(group, day, window=None):
+    """First position of each row's group dated `window` days before it or later.
+
+    Rows must be sorted by group and day. Without a window, the first position of the group.
+    """
+    span = int(day.max(initial=0)) + 1
+    keys = group.astype("int64") * span + day
+    start = np.zeros(len(day), dtype="int64") if window is None else np.maximum(day - window, 0)
+    return np.searchsorted(keys, group.astype("int64") * span + start, side="left")

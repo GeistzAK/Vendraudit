@@ -20,7 +20,13 @@ isolation_forest:
   n_estimators: 200
 
 boosting:
-  library: null                          # open: xgboost or lightgbm
+  library: xgboost
+  feature_set: all                       # all, or no_rule_columns (drops the adapter's LABEL_RULE_COLUMNS)
+  features:
+    count_windows_days: [7, 30]          # supplier's invoices in the previous N days
+    department_window_days: 90           # supplier-department links in the previous N days
+    round_amount_multiple: 100           # also covers multiples of 1,000
+    min_earlier_invoices: 2              # needed before an amount z-score is given
 
 scoring:
   combine: null                          # open: rank_average proposed
