@@ -36,7 +36,7 @@ They are kept because `all` is defined as including them. None of them are in `n
 
 - **Earlier means an earlier date.** Invoices from the same day are left out, because dates have no time. The previous 7 days are the 7 days before the invoice's date.
 - **History crosses our train, validation and test sets.** The split is random, so an invoice's history can include amounts and dates from any set. Labels are never used.
-- **Too little history gives an empty value,** which XGBoost accepts. The ratio needs 1 earlier invoice and the z-score needs 2 (`min_earlier_invoices`). With only 2, the z-score can be extreme (up to 1,855). A higher minimum would calm it.
+- **Too little history gives an empty value,** which XGBoost accepts. The z-score and ratio against the supplier's history need 5 earlier invoices (`min_earlier_invoices`, agreed with Himanshu on 2026-12-25). With only 2, the z-score reached 1,855.
 - **History starts on 2023-01-01,** so counts are low for early invoices.
 
 ### Encodings and settings
@@ -47,3 +47,27 @@ They are kept because `all` is defined as including them. None of them are in `n
 - **Round amount** is one flag for multiples of 100, which also covers 1,000. Only 32 of 300,000 invoices are round, so expect it to add nothing here.
 - **Windows and the round multiple** are in `config.yaml` under `boosting.features`.
 - **The unused `lightgbm` line** was removed from `requirements.txt`, since the library is now chosen.
+
+## Stage 2: gradient boosting (2026-12-25)
+
+### Training
+
+- **`scale_pos_weight` raises the scores.** It makes fraud count more in training, so a score of 0.9 doesn't mean a 90% chance of a fraud label. Use the scores to rank invoices.
+- **The same validation set does four jobs:** early stopping, choosing the trial, setting the cut-off and reporting. Validation results are therefore slightly optimistic.
+- **The best trial's own model is kept.** It is not retrained on train plus validation.
+- **`min_child_weight` is drawn as a decimal,** evenly between 1 and 10. Depth is a whole number.
+- **The thread count is fixed** (`boosting.threads`), because it can change the last digits of a score.
+- **Test invoices get a score,** because the app needs one for every invoice. Their labels are never read, and a test checks this.
+
+### Flags and reasons
+
+- **The cut-off** is the score of the last invoice inside the top 5% of validation. Ties at the cut-off are all flagged.
+- **Only details that raised the score become reasons.** An invoice that isn't flagged may have fewer than 3, or none.
+- **The amount and its log count as one reason,** because they say the same thing.
+- **A "no" or a missing value can be a reason,** such as "Source data does not mark this invoice as split". It means the model scored the invoice higher because of it.
+- **If a flagged invoice had no detail that raised its score,** it would get a general sentence instead, because the score format needs one reason.
+
+### Results files
+
+- `results/boosting_<run_id>.json` holds the settings, all trials and the cut-off, with the leakage line.
+- The files from `scripts/evaluate_run.py` don't have the leakage line, and adding it would mean changing shared code. They stay out of Git; the same numbers are in `results/boosting_validation.md`, which has it.
