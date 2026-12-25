@@ -563,12 +563,16 @@
     "generated_utc": "20251214_172643"
   },
   "git": {
-    "commit": "b4e0d9f15ea28e0719d39471d01994c12e2411dc",
+    "commit": "694dae2f26d73c02ed72b3afeebbb3e588c2a25d",
     "uncommitted_changes": false
   },
   "settings": {
     "library": "xgboost",
     "feature_set": "all",
+    "runs": {
+      "c1-all": "all",
+      "c1-norule": "no_rule_columns"
+    },
     "features": {
       "count_windows_days": [
         7,
@@ -603,7 +607,6 @@
     },
     "max_trees": 1000,
     "early_stopping_rounds": 50,
-    "threads": 2,
-    "reasons_per_invoice": 3
+    "threads": 2
   }
 }
