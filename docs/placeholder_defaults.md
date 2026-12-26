@@ -66,7 +66,7 @@ Choices:
 
 ## Reason wording (Aditya): `scoring/reasons.py`
 
-- Your templates are used word for word. "Amount is X times this supplier's usual invoice" and "Supplier is on the blacklist" had nothing to check, so the amounts follow in brackets.
+- Your templates are used word for word. "Amount is X times this supplier's usual invoice" had nothing to check, so the amounts follow in brackets. The blacklist reason names the supplier instead ("Supplier <ID> is on the blacklist"), since the supplier ID is what a reviewer checks against the blacklist.
 - Any other reason without an invoice ID, an amount or a number of days gets the invoice amount in brackets.
 - "Usual invoice" is the median in the rules and the mean in gradient boosting, so the two can differ slightly.
 

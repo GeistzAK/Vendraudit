@@ -91,7 +91,7 @@ def test_high_amount_needs_five_earlier_training_invoices():
 def test_blacklisted_supplier():
     found = apply([("I1", "S1", 0, 500), ("I2", "S2", 0, 700)], blacklisted=["S1"])
     assert fired(found, "blacklisted") == ["I1"]
-    assert found.loc["I1", "blacklisted"] == "Supplier is on the blacklist (invoice amount R 500.00)"
+    assert found.loc["I1", "blacklisted"] == "Supplier S1 is on the blacklist"
 
 
 def test_row_median():

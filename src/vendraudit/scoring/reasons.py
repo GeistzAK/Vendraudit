@@ -4,8 +4,9 @@ import re
 
 import numpy as np
 
-# An amount in rand, a number of days, or an invoice ID given as "invoice <ID>".
-FACT = re.compile(r"\bR ?\d|\d day|\b[Ii]nvoice [A-Za-z_-]*\d")
+# An amount in rand, a number of days, an invoice ID given as "invoice <ID>",
+# or a supplier ID given as "Supplier <ID>".
+FACT = re.compile(r"\bR ?\d|\d day|\b[Ii]nvoice [A-Za-z_-]*\d|\b[Ss]upplier [A-Za-z0-9_-]*\d")
 
 
 def rand(amount):
