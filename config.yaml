@@ -62,26 +62,26 @@ leakage:
     risk_score_above: 0.6
     hour_before: 6
 
-# Working defaults for teammates' parts, so the pipeline runs. Reasons: docs/placeholder_defaults.md.
-# The owners' own settings (rules, scoring) stay null until they decide.
+# Settings for the Capstone 1 versions of Reeva's and Aditya's parts (rules, Isolation Forest,
+# combined score). Reasons for each: docs/placeholder_defaults.md. The older rules: and scoring: keys are unused.
 placeholders:
   rules:
-    duplicate_window_days: 30                # proposed by Himanshu, waiting for owner confirmation
-    near_duplicate_window_days: 7            # proposed by Himanshu, waiting for owner confirmation
-    near_duplicate_tolerance: 0.01           # proposed by Himanshu, waiting for owner confirmation
-    approval_limit: 10000                    # proposed by Himanshu, waiting for owner confirmation
-    split_window_days: 7                     # proposed by Himanshu, waiting for owner confirmation
-    split_min_invoices: 2                    # proposed by Himanshu, waiting for owner confirmation
-    split_lower_share: 0.8                   # proposed by Himanshu, waiting for owner confirmation
-    high_amount_modified_zscore: 3.5         # proposed by Himanshu, waiting for owner confirmation
-    high_amount_min_earlier: 5               # proposed by Himanshu, waiting for owner confirmation
+    duplicate_window_days: 30                # Capstone 1 setting
+    near_duplicate_window_days: 7            # Capstone 1 setting
+    near_duplicate_tolerance: 0.01           # Capstone 1 setting
+    approval_limit: 10000                    # Capstone 1 setting
+    split_window_days: 7                     # Capstone 1 setting
+    split_min_invoices: 2                    # Capstone 1 setting
+    split_lower_share: 0.8                   # Capstone 1 setting
+    high_amount_modified_zscore: 3.5         # Capstone 1 setting
+    high_amount_min_earlier: 5               # Capstone 1 setting
   isolation_forest:
-    feature_set: no_rule_columns             # proposed by Himanshu, waiting for owner confirmation
-    n_estimators: 200                        # proposed by Himanshu, waiting for owner confirmation
-    max_samples: 256                         # proposed by Himanshu, waiting for owner confirmation
-    flag_share: 0.05                         # proposed by Himanshu, waiting for owner confirmation
-    reasons_per_invoice: 2                   # proposed by Himanshu, waiting for owner confirmation
+    feature_set: no_rule_columns             # Capstone 1 setting
+    n_estimators: 200                        # Capstone 1 setting
+    max_samples: 256                         # Capstone 1 setting
+    flag_share: 0.05                         # Capstone 1 setting
+    reasons_per_invoice: 2                   # Capstone 1 setting
   combine:
-    detectors: [rules, iforest, boosting]    # proposed by Himanshu, waiting for owner confirmation
-    vendor_top_invoices: 3                   # proposed by Himanshu, waiting for owner confirmation
-    flag_share: 0.05                         # proposed by Himanshu, waiting for owner confirmation
+    detectors: [rules, iforest, boosting]    # Capstone 1 setting
+    vendor_top_invoices: 3                   # Capstone 1 setting
+    flag_share: 0.05                         # Capstone 1 setting

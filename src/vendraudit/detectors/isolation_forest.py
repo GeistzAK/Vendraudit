@@ -1,5 +1,5 @@
-# PLACEHOLDER: simple working version so the pipeline runs end to end.
-# To be replaced by Reeva's version. Not part of Himanshu's contribution.
+# Capstone 1 version of Reeva's part (Isolation Forest). Reeva owns and presents this part;
+# the code was written by Himanshu with Claude Code. Settings and reasons: docs/placeholder_defaults.md.
 """Isolation Forest: finds invoices that are easy to separate from the rest. It never sees labels.
 
 The forest, the values that fill gaps, the score range and the cut-off all come from train only.

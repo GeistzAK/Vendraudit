@@ -1,5 +1,5 @@
-# PLACEHOLDER: simple working version so the pipeline runs end to end.
-# To be replaced by Aditya's version. Not part of Himanshu's contribution.
+# Capstone 1 version of Aditya's part (review log). Aditya owns and presents this part;
+# the code was written by Himanshu with Claude Code. Settings and reasons: docs/placeholder_defaults.md.
 """The review log: one row for each decision a reviewer makes.
 
 Rows are only ever added. A changed decision is a new row, so the last row for a record is the

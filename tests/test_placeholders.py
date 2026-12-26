@@ -137,5 +137,5 @@ def test_defaults_are_marked_as_proposed_and_owner_settings_stay_open():
     config = yaml.safe_load(text)
     lines = [line for line in text.split("\nplaceholders:\n")[1].splitlines() if line.startswith("    ")]
     assert len(lines) == sum(len(section) for section in config["placeholders"].values())
-    assert all("# proposed by Himanshu, waiting for owner confirmation" in line for line in lines)
+    assert all("# Capstone 1 setting" in line for line in lines)
     assert set(config["rules"].values()) == set(config["scoring"].values()) == {None}
