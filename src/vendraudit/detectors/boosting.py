@@ -9,6 +9,7 @@ Saves the score file and results/boosting_<run_id>.json (settings, trials and cu
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -43,11 +44,11 @@ def run(run_id, config, root):
     data = xgb.DMatrix(features)
     best = (0, model.best_iteration + 1)
     scores = pd.Series(model.predict(data, iteration_range=best), index=features.index).astype("float64")
-    contributions = model.predict(data, pred_contribs=True, iteration_range=best)
 
     budget = max(config["evaluation"]["budgets"])
     cutoff = top_share_cutoff(scores[parts["val"].index], budget)
     flagged = scores >= cutoff
+    contributions = explain(model, features, scores, settings.get("explain_share", 1), best)
     reasons = make_reasons(features, contributions[:, :-1], flagged, feature_phrases(settings["features"]),
                            config["reasons"])
     save_scores(make_scores("boosting", run_id, features.index, scores, flagged, reasons,
@@ -64,6 +65,19 @@ def run(run_id, config, root):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n")
     return record
+
+
+def explain(model, features, scores, share, trees):
+    """Each feature's contribution to the score, for the riskiest `share` of invoices. The rest stay empty.
+
+    This is the slowest step, so it uses every core. Each invoice is explained on its own, so the
+    number of threads doesn't change the result.
+    """
+    wanted = (scores >= top_share_cutoff(scores, share)).to_numpy()
+    out = np.full((len(features), features.shape[1] + 1), np.nan, dtype="float32")
+    model.set_param({"nthread": os.cpu_count()})
+    out[wanted] = model.predict(xgb.DMatrix(features[wanted]), pred_contribs=True, iteration_range=trees)
+    return out
 
 
 def load_labels(processed):
@@ -115,7 +129,7 @@ def top_share_cutoff(scores, share):
 
 def make_reasons(features, contributions, flagged, phrases, limits):
     """For each invoice, the features that raised its score most, in plain words, strongest first."""
-    names, raised = list(features.columns), contributions.astype("float64")
+    names, raised = list(features.columns), np.nan_to_num(contributions.astype("float64"))
     # The amount and its log say the same thing, so they count as one reason.
     amount, amount_log = names.index("amount"), names.index("amount_log")
     raised[:, amount] += raised[:, amount_log]
@@ -128,9 +142,10 @@ def make_reasons(features, contributions, flagged, phrases, limits):
 
 
 def make_signals(names, contributions):
-    """Raw contributions to the log-odds, plus the starting value, for the team."""
+    """Raw contributions to the log-odds, plus the starting value, for the team. Empty if not explained."""
     names = [*names, "starting_value"]
-    return [dict(zip(names, row)) for row in np.round(contributions.astype("float64"), 4).tolist()]
+    known = ~np.isnan(contributions[:, 0])
+    return [dict(zip(names, row)) if k else {} for k, row in zip(known, np.round(contributions.astype("float64"), 4).tolist())]
 
 
 def main():
