@@ -3,6 +3,11 @@
 from vendraudit.data.schema import DTYPES, KEYS, LINKS, REQUIRED, TABLES, DataError
 
 
+def missing_from(ids, parent_ids):
+    """How many IDs aren't in the parent table. Plain Python text compares far faster here."""
+    return int((~ids.astype(object).isin(set(parent_ids.dropna()))).sum())
+
+
 def find_problems(tables):
     """Return a list of plain-language problems. An empty list means the tables are usable."""
     problems = []
@@ -31,13 +36,13 @@ def find_problems(tables):
 
     for child, col, parent, parent_col in LINKS:
         values = tables[child][col].dropna()
-        count = (~values.isin(tables[parent][parent_col])).sum()
+        count = missing_from(values, tables[parent][parent_col])
         if count:
             problems.append(f"{child}.{col}: {count:,} rows point to a {parent} that isn't in the data.")
 
     for entity in ["invoice", "vendor"]:
         ids = tables["label"].loc[tables["label"]["entity_type"] == entity, "record_id"]
-        count = (~ids.isin(tables[entity][f"{entity}_id"])).sum()
+        count = missing_from(ids, tables[entity][f"{entity}_id"])
         if count:
             problems.append(f"label: {count:,} labels have no matching {entity} in the data.")
 

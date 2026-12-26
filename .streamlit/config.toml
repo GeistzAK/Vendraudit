@@ -4,3 +4,30 @@ address = "localhost"
 
 [browser]
 gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+# Navy and one blue accent. The font comes with Streamlit, so nothing is loaded from the internet.
+[theme]
+base = "light"
+primaryColor = "#0369a1"
+textColor = "#0f172a"
+secondaryBackgroundColor = "#f1f5f9"
+borderColor = "#dbe2ea"
+showWidgetBorder = true
+baseRadius = "0.5rem"
+headingFontSizes = ["1.875rem", "1.5rem", "1.2rem", "1.05rem", "1rem", "0.875rem"]
+headingFontWeights = [700, 650, 650, 600, 600, 600]
+metricValueFontSize = "1.625rem"
+metricValueFontWeight = 650
+dataframeHeaderBackgroundColor = "#f1f5f9"
+dataframeHeaderTextColor = "#334155"
+grayTextColor = "#475569"
+
+[theme.sidebar]
+backgroundColor = "#0f172a"
+secondaryBackgroundColor = "#1e293b"
+textColor = "#e2e8f0"
+primaryColor = "#38bdf8"
+borderColor = "#1e293b"

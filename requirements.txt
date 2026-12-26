@@ -5,6 +5,9 @@ pyarrow==26.0.1
 scikit-learn==1.9.1
 shap==0.51.0
 streamlit==1.69.0
+starlette==1.11.2
+uvicorn==0.58.0
+python-multipart==0.0.37
 matplotlib==3.11.2
 PyYAML==6.0.5
 pytest==9.2.0
