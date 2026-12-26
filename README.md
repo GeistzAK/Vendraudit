@@ -20,17 +20,22 @@ python scripts/prepare_data.py
 ## Run
 
 ```powershell
-streamlit run app/Home.py
+python web/server.py
 ```
 
-Run it from the repository folder, then open http://localhost:8501. Nothing leaves the computer. Test everything with `pytest`.
+Run it from the repository folder, then open http://localhost:8600. Nothing leaves the computer. The earlier Streamlit version still works as a backup: `streamlit run app/Home.py`, then http://localhost:8501. Both read the same results and the same review log. Test everything with `pytest`.
 
 There are two ways to get results:
 
 - **Finished scores.** `python -m vendraudit.pipeline --run-id c1-norule` runs the full search once (up to about 30 minutes). The app then opens these results straight away.
-- **Upload in the app.** Upload `invoices` and `suppliers`, plus `labels` if you have them, and click **Run analysis**. It reuses the settings the full search chose, so it trains one model instead of 50. Without labels, only the rules and Isolation Forest run.
+- **Upload in the app.** Upload `invoices` and `suppliers`, plus `labels` if you have them, and run the analysis. It reuses the settings the full search chose, so it trains one model instead of 50. Without labels, only the rules and Isolation Forest run.
 
-The screens are in `app/screens/`. What they show comes from `src/vendraudit/views.py`, and the Run button calls `src/vendraudit/analysis.py`. Each uploaded analysis is kept in `outputs/runs/`, and decisions go to `outputs/review_log.csv`. Git ignores both. To remove an uploaded analysis, delete its folder.
+How the web app fits together:
+
+- `web/server.py` receives each request from the browser, and `web/answers.py` works out the answer.
+- `web/static/` is what the browser runs: one file per screen in `screens/`, the design in `style.css`, the supplier chart in `chart.js`. It is plain HTML, CSS and JavaScript, so there is nothing to build.
+
+What the screens show comes from `src/vendraudit/views.py`, and running an analysis calls `src/vendraudit/analysis.py`. Each uploaded analysis is kept in `outputs/runs/`, and decisions go to `outputs/review_log.csv`. Git ignores both. To remove an uploaded analysis, delete its folder.
 
 ## Scores and evaluation
 

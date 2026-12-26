@@ -17,6 +17,7 @@ app:
   settings_from: c1-norule               # Run analysis reuses this run's boosting settings, so it trains 1 model, not 50
   explain_share: 0.2                     # Run analysis gives learned-pattern reasons for this share only, to save time
   runs: outputs/runs                     # one folder per analysis started in the app
+  web_port: 8600                         # where python web/server.py opens the web app
 
 rules:
   approval_limit: null                   # open: depends on the data
