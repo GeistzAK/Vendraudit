@@ -167,11 +167,16 @@ def source_fields(run, record_id, entity):
     return pd.read_parquet(run.processed / f"{table}.parquet", filters=[(key, "==", record_id)]).iloc[0]
 
 
+def names(invoice_id, reasons):
+    """Whether any reason mentions this invoice."""
+    return any(re.search(rf"\b{re.escape(invoice_id)}\b", r) for r in reasons)
+
+
 def related(invoices, invoice_id, reasons, limit=20):
     """Other invoices from the same supplier: those a reason names first, then the nearest in time."""
     this = invoices.loc[invoice_id]
     others = invoices[(invoices["vendor_id"] == this["vendor_id"]) & (invoices.index != invoice_id)]
-    named = others.index.map(lambda i: any(re.search(rf"\b{re.escape(i)}\b", r) for r in reasons))
+    named = others.index.map(lambda i: names(i, reasons))
     days = (others["date"] - this["date"]).dt.days
     others = others.assign(named=np.asarray(named, dtype=bool), days=days, distance=days.abs())
     return others.sort_values(["named", "distance", "score"], ascending=[False, True, False], kind="stable").head(limit)

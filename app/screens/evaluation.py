@@ -8,8 +8,7 @@ from vendraudit.evaluation.experiments import NAMES
 
 METRICS = {"pr_auc": "PR-AUC", "precision_at_k": "Precision", "recall_at_k": "Recall"}
 
-st.title("Evaluation")
-st.caption("For the project team. This screen uses technical terms.")
+common.header("Evaluation", "For the project team. This screen uses technical terms.")
 run = common.choose_run("Run")
 st.warning("**The labels leak, so these results test the pipeline, not detection ability.** Simple rules reproduce this "
            "dataset's labels almost completely (see the leakage check below).")

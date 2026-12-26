@@ -9,7 +9,7 @@ from vendraudit.views import CHECK_HELP, CHECKS
 STEPS = {"prepare": "Preparing the records", "rules": "Running the rule checks", "iforest": "Looking for unusual patterns",
          "boosting": "Learning from known outcomes", "combined": "Combining the scores", "evaluate": "Measuring the results"}
 
-st.title("Run analysis")
+common.header("Run analysis", "Check every invoice and give it a risk score.")
 tables = st.session_state.get("uploaded")
 if tables is None:
     st.info("Upload your files first. You can also open results that are already finished.")
@@ -23,10 +23,13 @@ if tables is None:
 config = common.config()
 detectors = detectors_for(tables)
 st.write(f"**{len(tables['invoice']):,}** invoices from **{len(tables['vendor']):,}** suppliers.")
-st.subheader("Checks that will run", anchor=False)
-for name, title in CHECKS.items():
-    skipped = "" if name in detectors else " *Skipped: these files have no known outcomes to learn from.*"
-    st.markdown(f"{'✅' if name in detectors else '➖'} **{title}.** {CHECK_HELP[name]}{skipped}")
+with st.container(border=True, key="card_checks"):
+    st.subheader("Checks that will run", anchor=False)
+    for name, title in CHECKS.items():
+        runs = name in detectors
+        skipped = "" if runs else " *Skipped: these files have no known outcomes to learn from.*"
+        st.markdown(f"{':blue[:material/check_circle:]' if runs else ':gray[:material/do_not_disturb_on:]'} **{title}.** "
+                    f"{CHECK_HELP[name]}{skipped}")
 
 budgets = config["evaluation"]["budgets"]
 budget = st.radio("How much can you review?", budgets, index=len(budgets) - 1, horizontal=True,

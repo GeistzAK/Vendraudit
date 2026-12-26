@@ -208,7 +208,7 @@ def text_of(app):
 
 
 def test_ranked_list_shows_the_top_items_and_the_note(project):
-    app = click(open_app(), "See latest results")
+    app = click(open_app(), "Start reviewing")
     assert app.title[0].value == "Ranked list"
     assert "They do not prove fraud" in text_of(app)
     assert len(app.dataframe[0].value) == 15
@@ -220,9 +220,9 @@ def test_ranked_list_shows_the_top_items_and_the_note(project):
 def test_a_decision_is_saved_and_shown(project):
     root, run_id = project
     top = views.load_invoices(the_run(root)).index[0]
-    app = click(open_app(run_id=run_id, item=("invoice", top)), "See latest results")
+    app = click(open_app(run_id=run_id, item=("invoice", top)), "Start reviewing")
     app.switch_page("screens/item_detail.py").run()
-    assert not app.exception and app.title[0].value == "Item detail"
+    assert not app.exception and app.title[0].value == f"Invoice {top}"
     click(app, "Save decision")
     assert "Add your name and a decision" in text_of(app)
     app.text_input[0].set_value("Test Reviewer")
@@ -236,6 +236,56 @@ def test_a_decision_is_saved_and_shown(project):
     log = load_log(root / "review_log.csv")
     assert log[["record_id", "decision", "dismiss_reason", "note", "run_id"]].values.tolist() == [
         [top, "dismiss", "data_error", "Typed twice", run_id]]
+
+
+def test_home_sums_up_the_list(project):
+    root, run_id = project
+    top = views.load_invoices(the_run(root)).head(15)
+    save_decision(root / "review_log.csv", record_id=top.index[0], entity_type="invoice", reviewer="A", score=0.5, top_reason="r",
+                  run_id=run_id, decision="investigate")
+    app = open_app()
+    assert not app.exception
+    shown = {m.label: m.value for m in app.metric}
+    assert shown["Invoices to review"] == "15" and shown["Reviewed so far"] == "1"
+    assert shown["Value of those invoices"] == f"ZAR {top['amount'].sum():,.0f}"
+    assert "1 to investigate, 0 dismissed" in text_of(app) and "They do not prove fraud" in text_of(app)
+    assert app.dataframe[0].value["id"].tolist() == top.index[1:6].tolist()
+
+
+def test_after_a_decision_the_next_unreviewed_item_is_offered(project):
+    root, run_id = project
+    first, second, third = views.load_invoices(the_run(root)).index[:3]
+    save_decision(root / "review_log.csv", record_id=second, entity_type="invoice", reviewer="A", score=0.5, top_reason="r",
+                  run_id=run_id, decision="investigate")
+    app = open_app(run_id=run_id, item=("invoice", first))
+    app.switch_page("screens/item_detail.py").run()
+    assert next(b for b in app.button if b.label == "Previous").disabled
+    assert click(app, "Next").title[0].value == f"Invoice {second}"
+    click(app, "Previous")
+    app.text_input[0].set_value("Test Reviewer")
+    app.radio[0].set_value("investigate").run()
+    click(app, "Save decision")
+    assert click(app, "Review next invoice").title[0].value == f"Invoice {third}"
+    assert "Saved as" not in text_of(app)
+
+
+def test_filters_are_kept_when_coming_back(project):
+    app = click(open_app(), "Start reviewing")
+    app.multiselect[0].set_value(["Blacklisted supplier"]).run()
+    app.switch_page("screens/item_detail.py").run()
+    app.switch_page("screens/ranked_list.py").run()
+    assert not app.exception and app.multiselect[0].value == ["Blacklisted supplier"]
+
+
+def test_different_currencies_are_not_added_up(project):
+    sys.path.insert(0, str(REPO / "app"))
+    try:
+        import common
+    finally:
+        sys.path.pop(0)
+    df = pd.DataFrame({"amount": [2_500_000.0, 1_000_000.0], "currency": ["ZAR", "USD"]})
+    assert common.short_money(df) == "Several currencies"
+    assert common.short_money(df.assign(currency="ZAR")) == "ZAR 3.5 million"
 
 
 def test_supplier_and_evaluation_screens_open(project):
@@ -264,7 +314,10 @@ def test_run_screen_needs_files_first_then_runs(project):
 def test_no_results_points_to_upload(project):
     root, run_id = project
     shutil.rmtree(root / "runs")
-    assert "There are no results yet" in text_of(click(open_app(), "See latest results"))
+    app = open_app()
+    assert not app.exception and "There are no results yet" in text_of(app)
+    assert app.title[0].value == "Vendraudit"
+    assert click(app, "Upload files").title[0].value == "Upload files"
 
 
 def test_reviewer_screens_use_plain_words():

@@ -11,8 +11,7 @@ USES = {"invoices": "One row per invoice", "suppliers": "One row per supplier",
         "images_metadata": "Invoice image details. Kept, but not used in the scores",
         "splits": "The dataset's own split. Not used in the scores"}
 
-st.title("Upload files")
-st.write("Add the **invoices** and **suppliers** files. The others are optional. Files stay on this computer.")
+common.header("Upload files", "Add the **invoices** and **suppliers** files. The others are optional. Files stay on this computer.")
 
 with st.expander("Expected files and columns"):
     st.dataframe([{"File name": name, "Needed": "Yes" if name in REQUIRED_FILES else "Optional", "What it holds": USES[name],
@@ -56,8 +55,8 @@ if uploads:
             rows, problems, tables = check(uploads)
         st.session_state["checked"] = {"chosen": chosen, "rows": rows, "problems": problems, "tables": tables}
     rows, problems, tables = (st.session_state["checked"][k] for k in ["rows", "problems", "tables"])
-    st.dataframe([{"": "✅" if row["Result"] == "OK" else "❌", **row} for row in rows], hide_index=True, width="stretch",
-                 column_config={"": st.column_config.TextColumn(width=40), "Rows": st.column_config.NumberColumn(format="localized"),
+    st.dataframe([{"Check": "Ready" if row["Result"] == "OK" else "Problem", **row} for row in rows], hide_index=True, width="stretch",
+                 column_config={"Check": st.column_config.TextColumn(width=70), "Rows": st.column_config.NumberColumn(format="localized"),
                                 "Result": st.column_config.TextColumn(width="large")})
     for row in rows:      # in full, because a long message is cut off in the table
         if row["Result"] != "OK":

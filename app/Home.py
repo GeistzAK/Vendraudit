@@ -4,8 +4,9 @@ import streamlit as st
 
 import common
 
-st.set_page_config(page_title="Vendraudit", page_icon=":material/fact_check:", layout="wide")
-st.html("<style>.stMainBlockContainer {padding-top: 3.5rem;}</style>")      # less empty space at the top
+st.set_page_config(page_title="Vendraudit", page_icon=str(common.ASSETS / "icon.svg"), layout="wide")
+st.html(common.STYLE)
+st.logo(str(common.ASSETS / "logo.svg"), size="large", icon_image=str(common.ASSETS / "icon.svg"))
 st.navigation({
     "Review": [st.Page(f"screens/{common.PAGES[name][0]}", title=name, icon=common.PAGES[name][1], default=name == "Home")
                for name in ["Home", "Upload", "Run analysis", "Ranked list", "Item detail"]],
