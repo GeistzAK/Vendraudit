@@ -7,7 +7,7 @@ from vendraudit.data.splits import make_splits
 from vendraudit.features.record_features import KAGGLE_COLUMNS
 
 FEATURES = {"count_windows_days": [7, 30], "department_window_days": 90,
-            "round_amount_multiple": 100, "min_earlier_invoices": 5}
+            "round_amount_multiple": 100, "min_earlier_invoices": 5, "approval_limit": 10000}
 CONFIG = {
     "run": {"seed": 42},
     "paths": {"raw": "raw", "processed": "processed", "scores": "scores", "results": "results",
