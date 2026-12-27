@@ -28,7 +28,7 @@ export async function load() {
             <span class="soft">or click to choose them. Invoices and suppliers are needed, labels are optional.</span></div>
           <div aria-live="polite">${message ? html`<p class="lead ${result === false ? "error" : ""}">${message}</p>` : ""}
           ${result?.files ? html`<ul class="steps" style="margin-top: 1.5rem">${result.files.map((f) => html`<li class="${f.problem ? "" : "done"}">${f.problem ? html`<span class="flagged">Problem</span>` : tick}
-            <span>${f.file} ${f.problem ? html`<span class="error" style="display: block">${f.problem}</span>` : html`<span class="soft num">${number(f.rows)} rows</span>`}</span></li>`)}</ul>
+            <span>${f.file} ${f.problem ? html`<span class="error" style="display: block">${f.problem}</span>` : f.note ? html`<span class="soft" style="display: block">${f.note}</span>` : html`<span class="soft num">${number(f.rows)} rows</span>`}</span></li>`)}</ul>
             ${result.problems.map((p) => html`<p class="error" style="margin-top: .75rem">${p}</p>`)}` : ""}</div>${result?.ready ? ready(result.ready) : ""}`;
         const drop = stage.querySelector(".drop"), input = stage.querySelector("input");
         for (const type of ["dragenter", "dragover"]) drop.addEventListener(type, () => drop.classList.add("over"));
@@ -49,8 +49,8 @@ export async function load() {
         try {
           const result = await api("upload", {}, { method: "POST", body });
           if (!gone) pick(result);
-          // A file that isn't recognised can't be fixed by adding more, so it is not kept.
-          chosen = chosen.filter((f) => !result.files.some((r) => r.file === f.name && r.problem.startsWith("Not recognised")));
+          // A skipped file isn't used, so it is not sent again with the next upload.
+          chosen = chosen.filter((f) => !result.files.some((r) => r.file === f.name && r.note));
         } catch (error) { if (!gone) { chosen = []; pick(false, error.message); } }
       }
 

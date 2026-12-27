@@ -176,7 +176,9 @@ def test_bad_files_are_explained_and_cannot_be_run(site):
     wrong = files["invoices"].rename(columns={"invoice_amount": "total"})
     answer = site.upload({"invoices.csv": wrong, "suppliers.csv": files["suppliers"], "notes.csv": b"a,b\n1,2\n"})
     problems = {f["file"]: f["problem"] for f in answer["files"]}
-    assert "invoice_amount" in problems["invoices.csv"] and "Not recognised" in problems["notes.csv"] and not problems["suppliers.csv"]
+    notes = {f["file"]: f["note"] for f in answer["files"]}
+    assert "invoice_amount" in problems["invoices.csv"] and not problems["suppliers.csv"]
+    assert not problems["notes.csv"] and notes["notes.csv"].startswith("Skipped")
     assert answer["ready"] is None
     assert site.ask("/api/analyse", {"budget": 0.05})[0] == 409
 
@@ -217,3 +219,12 @@ def test_the_pages_load_nothing_from_the_internet():
 def test_the_real_config_has_what_the_app_needs():
     config = yaml.safe_load((REPO / "config.yaml").read_text(encoding="utf-8"))
     assert isinstance(config["app"]["web_port"], int) and config["placeholders"]["combine"]["vendor_top_invoices"]
+
+
+def test_files_it_does_not_use_are_skipped_not_refused(site):
+    files = raw_files()
+    answer = site.upload({"invoices.csv": files["invoices"], "suppliers.csv": files["suppliers"],
+                          "departments.csv": b"department_id,name\nD1,Finance\n"})
+    rows = {f["file"]: f for f in answer["files"]}
+    assert rows["departments.csv"]["note"].startswith("Skipped") and not rows["departments.csv"]["problem"]
+    assert answer["ready"] is not None
