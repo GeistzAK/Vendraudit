@@ -20,6 +20,9 @@ with st.expander("Expected files and columns"):
     st.caption("Name each file as shown, ending in .csv or .parquet. Dates must be written as YYYY-MM-DD.")
 
 
+SKIPPED = f"Skipped: Vendraudit doesn't use this file. It uses: {', '.join(FILES)}."
+
+
 def check(uploads):
     """(one row per file for the table, problems not tied to a file, canonical tables or None)."""
     files, results = {}, []
@@ -28,7 +31,8 @@ def check(uploads):
         row = {"File": upload.name, "Rows": None, "Result": ""}
         results.append((name, row))
         if name is None:
-            row["Result"] = f"Not recognised. Expected one of: {', '.join(FILES)}."
+            # Files Vendraudit doesn't use, such as the Kaggle departments table, are skipped, not refused.
+            row["Result"] = SKIPPED
         elif name in files:
             row["Result"] = f"There is already a file for {name}. Remove one of them."
         else:
@@ -37,7 +41,7 @@ def check(uploads):
                 row["Rows"] = len(files[name])
             except DataError as error:
                 row["Result"] = " ".join(error.problems)
-    unusable = any(row["Result"] for _, row in results)
+    unusable = any(row["Result"] and row["Result"] != SKIPPED for _, row in results)
     tables, problems = check_files(files)
     if tables is not None and tables["invoice"].empty:
         tables, problems = None, {"invoices": ["The file has no invoices in it."]}
@@ -55,7 +59,7 @@ if uploads:
             rows, problems, tables = check(uploads)
         st.session_state["checked"] = {"chosen": chosen, "rows": rows, "problems": problems, "tables": tables}
     rows, problems, tables = (st.session_state["checked"][k] for k in ["rows", "problems", "tables"])
-    st.dataframe([{"Check": "Ready" if row["Result"] == "OK" else "Problem", **row} for row in rows], hide_index=True, width="stretch",
+    st.dataframe([{"Check": "Ready" if row["Result"] == "OK" else "Skipped" if row["Result"] == SKIPPED else "Problem", **row} for row in rows], hide_index=True, width="stretch",
                  column_config={"Check": st.column_config.TextColumn(width=70), "Rows": st.column_config.NumberColumn(format="localized"),
                                 "Result": st.column_config.TextColumn(width="large")})
     for row in rows:      # in full, because a long message is cut off in the table

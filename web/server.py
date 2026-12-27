@@ -67,10 +67,11 @@ class Jobs:
         """Check (file name, open file) pairs. The records are kept only if every file is fine."""
         files, results = {}, []
         for filename, file in uploads:
-            name, row = recognise(filename), {"file": filename, "rows": None, "problem": ""}
+            name, row = recognise(filename), {"file": filename, "rows": None, "problem": "", "note": ""}
             results.append((name, row))
             if name is None:
-                row["problem"] = f"Not recognised. Name it as one of: {', '.join(FILES)}."
+                # Files Vendraudit doesn't use, such as the Kaggle departments table, are skipped, not refused.
+                row["note"] = f"Skipped: Vendraudit doesn't use this file. It uses: {', '.join(FILES)}."
             elif name in files:
                 row["problem"] = f"There is already a file for {name}. Remove one of them."
             else:
