@@ -141,7 +141,8 @@ def test_incomplete_decisions_are_refused(site):
 
 
 def test_only_the_app_itself_on_this_computer_is_answered(site):
-    assert site.ask("/api/decision", {}, {"Origin": "http://other.example"})[0] == 403
+    # An empty body: the server refuses without reading it, and Windows may then drop the connection before the answer is read.
+    assert site.ask("/api/decision", b"", {"Origin": "http://other.example"})[0] == 403
     assert site.ask("/api/start", headers={"Host": "other.example"})[0] == 400
     assert "default-src 'self'" in site.ask("/")[2]["content-security-policy"]
 

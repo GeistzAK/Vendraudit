@@ -104,7 +104,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .bars a:hover .name { text-decoration: underline; text-underline-offset: 3px; }
 
 /* Tables */
-.scroll { overflow-x: auto; }
+.scroll { overflow-x: auto; overflow-y: hidden; }   /* hidden: rows sliding in would flash a scrollbar */
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-size: .875rem; font-weight: 600; color: var(--soft); padding: .75rem 1rem .625rem 0; border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
 td { padding: 1rem 1rem 1rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }

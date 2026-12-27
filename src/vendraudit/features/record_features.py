@@ -54,7 +54,7 @@ def feature_phrases(settings):
         phrases[f"invoices_previous_{window}d"] = (
             f"Supplier sent {{value:.0f}} other invoice(s) in the previous {window} days", None)
     return phrases | {
-        "share_of_approval_limit": (f"Amount is {{value:.0%}} of the {rand(settings['approval_limit'])} approval limit", None),
+        "share_of_approval_limit": (f"Amount is {{share}} the {rand(settings['approval_limit'])} approval limit", None),
         "amount_is_round": (f"Amount is a round number (a multiple of {settings['round_amount_multiple']:,})",
                             "Amount is not a round number"),
         "supplier_age_days": ("Supplier has been registered for {value:,.0f} days", "Supplier's age is not recorded"),
@@ -101,6 +101,7 @@ def describe(name, value, phrases, amount):
     size = abs(value)
     text = phrase.format(value=value, short=f"{size:,.1f}" if size >= 1 else f"{size:.2f}",
                          side="above" if value >= 0 else "below", rand=rand(value), amount=rand(amount),
+                         share=f"{value:.0%} of" if value < 1 else f"{value:,.1f} times",
                          usual=rand(amount / value) if name == "amount_ratio_history" else "")
     return with_fact(text, amount)
 

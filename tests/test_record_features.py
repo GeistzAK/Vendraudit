@@ -197,6 +197,7 @@ def test_share_of_approval_limit(tables):
     assert np.allclose(built["share_of_approval_limit"], amounts / 10000)
     phrases = feature_phrases(SETTINGS)
     assert describe("share_of_approval_limit", 0.95, phrases, 9500) == "Amount is 95% of the R 10,000.00 approval limit"
+    assert describe("share_of_approval_limit", 12.33, phrases, 123300) == "Amount is 12.3 times the R 10,000.00 approval limit"
 
 
 def test_approval_limit_matches_the_rules():
