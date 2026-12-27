@@ -1,4 +1,4 @@
-import { api, arrow, day, html, money } from "../ui.js";
+import { api, arrow, day, html, mark, money } from "../ui.js";
 import { loop } from "../chart.js";
 
 const page = (rows) => html`<ul>${rows.map((r) => html`<li><span class="num">${day(r.date)}</span><span>${r.id}</span>
@@ -9,6 +9,7 @@ const page = (rows) => html`<ul>${rows.map((r) => html`<li><span class="num">${d
 export async function load() {
   return {
     title: "", markup: html`<div class="intro"><div>
+      <div class="rise">${mark}</div>
       <h1 class="rise">Vendraudit</h1>
       <p class="tagline rise" style="--i: 1">Detect the risk, protect the ledger.</p>
       <p class="soft rise" style="--i: 2">Finds the invoices and suppliers most worth checking, and tells you why. Everything stays on this computer.</p>

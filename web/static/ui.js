@@ -30,6 +30,10 @@ export const NOTE = "Flags show risk for review. They do not prove fraud.";
 export const arrow = html`<span class="arrow" aria-hidden="true">→</span>`;
 export const tick = html`<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5 10 17.5 19.5 7"/></svg>`;
 
+/** The logo: a V that is also a tick, finished with the auditor's pencil. The browser tab uses the same shapes in icon.svg. */
+export const mark = html`<svg class="mark" viewBox="58 30 161 151" aria-hidden="true"><path d="M62 100L80 94q8-2 12 5L111 135L120 123L133 153L117 178q-2 3-6 3h-8q-4 0-6-4L59 107q-2-5 3-7z"/>
+  <path class="stroke" d="M120 124C142 84 176 52 213 31q6-2 5 4C186 70 156 108 133 153z"/></svg>`;
+
 /** Asks the server. Throws an Error with a message that can be shown as it is. */
 export async function api(path, params = {}, options) {
   const query = new URLSearchParams();

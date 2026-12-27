@@ -1,5 +1,5 @@
 // Moves between screens. Data is fetched first and the old screen stays until the new one is ready, so nothing flashes or jumps.
-import { api, app, html } from "./ui.js";
+import { api, app, html, mark } from "./ui.js";
 import * as intro from "./screens/intro.js";
 import * as overview from "./screens/overview.js";
 import * as list from "./screens/list.js";
@@ -20,7 +20,7 @@ export const memory = { url: null, rows: 0, scroll: 0 };
 function drawMasthead(path) {
   masthead.hidden = path === "/";
   const here = path.startsWith("/invoice") ? "/invoices" : path.startsWith("/supplier") ? "/suppliers" : path;
-  masthead.innerHTML = html`<div class="bar"><a class="brand" href="/">Vendraudit</a>
+  masthead.innerHTML = html`<div class="bar"><a class="brand" href="/">${mark}Vendraudit</a>
     <nav aria-label="Main">${LINKS.map(([to, name]) => html`<a href="${to}" ${to === here ? html`aria-current="page"` : ""}>${name}</a>`)}</nav>
     ${app.start.runs.length ? html`<div class="results"><label class="soft" for="run">Results</label><select id="run">${app.start.runs.map((r) =>
       html`<option value="${r.id}" ${r.id === app.run ? html`selected` : ""}>${r.title}</option>`)}</select></div>` : ""}</div>`;
