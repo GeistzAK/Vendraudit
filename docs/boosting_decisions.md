@@ -17,8 +17,8 @@ Choices the project brief doesn't settle, or that a reviewer may question. Newes
 
 ### What each set contains
 
-- `no_rule_columns` (14 features) has our own features plus the supplier's age and country. The supplier's risk score, the blacklist mark and submission hour are label rule columns, so they are out.
-- `all` (25 features) adds those three and Kaggle's ready-made columns.
+- `no_rule_columns` (15 features since 2026-12-25, below) has our own features plus the supplier's age and country. The supplier's risk score, the blacklist mark and submission hour are label rule columns, so they are out.
+- `all` (26 features) adds those three and Kaggle's ready-made columns.
 - The two image columns are Kaggle-provided, so they are only in `all`. They are empty for 85% of invoices.
 - Left out of both: Kaggle's own `split`, which is not a property of the invoice, and `currency`, which is always ZAR.
 
@@ -95,3 +95,12 @@ The teammates' defaults are in `docs/placeholder_defaults.md`. These choices are
 - **The evaluation module's own files go to `outputs/evaluation/`,** which Git ignores, because they don't carry the leakage line. The same metrics, with the line, are in `results/validation_<run_id>.md`. The run file there now has the right feature set, which replaces the Stage 2 note above.
 - **Rules and Isolation Forest are the same in both runs,** because they don't use the boosting feature set.
 - **The pipeline can't evaluate the test set.** It always uses validation.
+
+## After the brief check (2026-12-25)
+
+Checked against the team brief's notes on gradient boosting.
+
+- **New feature: `share_of_approval_limit`,** the invoice amount divided by the approval limit (R 10,000, `boosting.features.approval_limit`). The brief lists "distance below the approval limit" as an example feature. A value just under 1 means "just under the limit", which is what splitting to avoid approval looks like. It is in both feature sets, because it uses only the amount and a fixed setting, not a label rule column. A test checks that it uses the same limit as the rules (`placeholders.rules.approval_limit`).
+- **`no_rule_columns` is now the default and the main result.** The brief says to use rule outputs as features only if the leakage check allows it, and E2 found leakage. So `c1-norule` is the main run. `c1-all` stays, to show how much the label-rule columns raise the scores.
+- **Both runs were redone** with the new feature, so every file in `results/` matches this code.
+
