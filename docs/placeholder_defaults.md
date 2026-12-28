@@ -1,6 +1,6 @@
 # Settings for Reeva's and Aditya's Capstone 1 parts
 
-These are the settings used in the Capstone 1 prototype for the rules and Isolation Forest (Reeva) and the combined score, reasons and review log (Aditya). Reeva and Aditya own and present these parts; Himanshu wrote the code with Claude Code. The reason for each setting is below, for briefing and for questions in the viva. The settings are under `placeholders:` in `config.yaml`; the older `rules:` and `scoring:` keys are unused.
+These are the settings used in the Capstone 1 prototype for the rules and Isolation Forest (Reeva) and the combined score, reasons and review log (Aditya). Reeva and Aditya own and present these parts; Himanshu wrote the code. The reason for each setting is below, for briefing and for questions in the viva. The settings are under `placeholders:` in `config.yaml`; the older `rules:` and `scoring:` keys are unused.
 
 None of these come from the cut-offs that made the Kaggle labels (`leakage.rebuilt_rules`). "Choice" marks a detail the proposal didn't cover, decided while building.
 

@@ -1,5 +1,5 @@
 # Capstone 1 version of Reeva's part (rule baseline). Reeva owns and presents this part;
-# the code was written by Himanshu with Claude Code. Settings and reasons: docs/placeholder_defaults.md.
+# the code was written by Himanshu. Settings and reasons: docs/placeholder_defaults.md.
 """Four rules: duplicate, split, unusually high amount, blacklisted supplier.
 
 Score = share of the rules that fired. Rules look at the supplier's invoices up to the invoice's own
